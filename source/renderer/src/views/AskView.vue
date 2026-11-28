@@ -105,11 +105,7 @@ const samples = ref<{ label: string; text: string }[]>([])
 
 /** 题库答案里去掉「A、」这种选项前缀，直接给内容 */
 const stripPrefix = (s: string) => s.replace(/^[A-D]、\s*/, '').trim()
-/** 一条短答案（或参考笔记）直接一句话说；多条长的逐条列 */
-function useBig(e: AskKbEntry) {
-  if (e.answer.length === 1) return stripPrefix(e.answer[0]).length <= 80
-  return e.answer.every((a) => stripPrefix(a).length <= 14)
-}
+/** 答案统一按条目列：字号、字重全部一致，不再区分"大答案 / 小答案" */
 async function pickSamples() {
   const take = <T,>(arr: T[], n: number) => {
     const pool = [...arr]
@@ -220,12 +216,9 @@ function reset() {
 
         <div v-if="res.kind === 'kb' && res.entries?.length" class="kbList">
           <div v-for="(e, i) in res.entries" :key="i" class="card">
-            <p v-if="!e.negative && useBig(e)" class="kbAns">{{ e.answer.map(stripPrefix).join('、') }}</p>
-            <template v-else>
-              <ul class="kansBig">
-                <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
-              </ul>
-            </template>
+            <ul class="kansBig">
+              <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
+            </ul>
             <p v-if="e.note" class="ksrc"><span class="ktag">{{ e.note }}</span></p>
           </div>
         </div>
@@ -492,14 +485,7 @@ function reset() {
   flex-direction: column;
   gap: 10px;
 }
-/** 题库答案：短答案一行说完，长答案逐条列 */
-.kbAns {
-  margin: 0 0 6px;
-  font-size: var(--fs-card);
-  font-weight: 600;
-  color: var(--ink-1);
-  line-height: 1.55;
-}
+/** 题库答案：一律按条目列，字号字重统一 */
 .kbQ {
   margin: 0 0 8px;
   font-size: var(--fs-section);
