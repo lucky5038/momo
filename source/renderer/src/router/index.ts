@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import AskView from '../views/AskView.vue'
 import CrossFillPage from '../views/CrossFillPage.vue'
 import SettingsView from '../views/SettingsView.vue'
 import CleaningView from '../views/CleaningView.vue'
@@ -35,6 +36,11 @@ const routes: RouteRecordRaw[] = [
     meta: { key: 'diagnose', title: '上线检查（数据体检）', step: '09 检查' },
   },
   {
+    path: '/ask',
+    name: 'ask',
+    component: AskView,
+    meta: { key: 'ask', title: '问一句', desc: '只读检查，不改你的数据' }
+  },  {
     path: '/settings',
     name: 'settings',
     component: SettingsView,

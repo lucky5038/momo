@@ -1,0 +1,344 @@
+<script setup lang="ts">
+import { nextTick, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { api, type AskResponse } from '../api/client'
+import { errorMessage } from '../lib/error'
+
+const q = ref('')
+const inputEl = ref<HTMLInputElement | null>(null)
+const loading = ref(false)
+const res = ref<AskResponse | null>(null)
+const err = ref('')
+const route = useRoute()
+
+const SAMPLES = ['采购底稿无法抛转是什么问题', '底稿没审核能不能抛转', '明细单价是 0 会怎样']
+
+async function submit(text?: string) {
+  const word = (text ?? q.value).trim()
+  if (!word) return
+  q.value = word
+  loading.value = true
+  err.value = ''
+  try {
+    res.value = await api.ask(word)
+    await nextTick()
+    inputEl.value?.focus()
+  } catch (e) {
+    err.value = errorMessage(e)
+    res.value = null
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  const pre = String(route.query.q || '').trim()
+  if (pre) void submit(pre)
+})
+
+function reset() {
+  res.value = null
+  err.value = ''
+  q.value = ''
+  void nextTick(() => inputEl.value?.focus())
+}
+</script>
+
+<template>
+  <div class="ask" :class="{ compact: !!res }">
+    <div class="inner">
+      <div v-if="!res" class="hero">
+        <div class="kick">EASYHELP · 助手</div>
+        <h1>有什么问题，直接问</h1>
+        <p class="sub">用你自己的话说，比如「采购底稿抛不出去」「进货单审核不了」</p>
+      </div>
+
+      <div class="askbox">
+        <div class="askrow">
+          <input
+            ref="inputEl"
+            v-model="q"
+            placeholder="比如：采购底稿无法抛转是什么问题"
+            @keydown.enter="submit()"
+          />
+          <button class="send" :disabled="loading" @click="submit()">
+            {{ loading ? '查询中…' : '诊断' }}
+          </button>
+        </div>
+        <div v-if="!res" class="hint">
+          <i class="dot" />只读检查，不改你的数据 · 能查：抛转失败 / 审核不了 / 带值为空 / 清洗报错
+        </div>
+      </div>
+
+      <div v-if="!res" class="chips">
+        <button v-for="s in SAMPLES" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
+      </div>
+
+      <p v-if="err" class="err">{{ err }}</p>
+
+      <div v-if="res" class="result">
+        <p class="meta">
+          <span v-if="res.intent !== 'unknown'">只读检查 · 用时 {{ (res.elapsedMs ?? 0) >= 1000 ? ((res.elapsedMs ?? 0) / 1000).toFixed(1) + ' 秒' : (res.elapsedMs ?? 0) + ' 毫秒' }} · 没动你任何数据</span>
+          <span v-else>只读检查</span>
+          <button class="again" @click="reset">再问一个</button>
+        </p>
+
+        <div class="card">
+          <h3>{{ res.title }}</h3>
+          <p class="strong">{{ res.summary }}</p>
+        </div>
+
+        <div v-if="res.checks.length" class="card">
+          <h4>原因 · 按优先级</h4>
+          <div v-for="(c, i) in res.checks" :key="i" class="item" :class="'lv-' + c.level">
+            <span class="no">{{ i + 1 }}</span>
+            <div class="body">
+              <p class="t">{{ c.title }}</p>
+              <p class="d">{{ c.detail }}</p>
+              <p v-if="c.rows.length" class="rows">{{ c.rows.join(' · ') }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="res.suggestions?.length" class="card">
+          <h4>你可以这样问</h4>
+          <div class="chips">
+            <button v-for="s in res.suggestions" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
+          </div>
+        </div>
+
+        <div v-if="res.next.length" class="card">
+          <h4>下一步</h4>
+          <p v-for="(n, i) in res.next" :key="i" class="step">{{ i + 1 }}. {{ n }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.ask {
+  flex: 1;
+  min-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 24px 28px;
+}
+.ask.compact {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.inner {
+  width: min(760px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.compact .inner {
+  margin: 0 auto;
+}
+.hero {
+  text-align: center;
+  margin-bottom: 4px;
+}
+.kick {
+  font-size: var(--fs-kicker);
+  letter-spacing: 2px;
+  color: var(--seal);
+  font-weight: 700;
+}
+.hero h1 {
+  margin: 8px 0 6px;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.sub {
+  margin: 0;
+  font-size: var(--fs-sub);
+  color: var(--ink-3);
+}
+.askbox {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px 10px;
+  box-shadow: var(--shadow-pop);
+}
+.compact .askbox {
+  box-shadow: none;
+  padding: 9px 12px 8px;
+}
+.askrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.askrow input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  color: var(--ink);
+  outline: none;
+  padding: 4px 2px;
+}
+.send {
+  border: 0;
+  background: var(--seal);
+  color: #fff;
+  font-weight: 700;
+  font-size: var(--fs-sub);
+  padding: 8px 16px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.send:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.hint {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-soft);
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  display: inline-block;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.compact .chips {
+  justify-content: flex-start;
+}
+.chip {
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+.err {
+  margin: 0;
+  color: var(--err);
+  font-size: var(--fs-sub);
+  text-align: center;
+}
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.meta {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.again {
+  border: 0;
+  background: transparent;
+  color: var(--seal);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.card {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.card h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-kicker);
+  letter-spacing: 1px;
+  color: var(--seal);
+}
+.card h4 {
+  margin: 0 0 10px;
+  font-size: var(--fs-kicker);
+  letter-spacing: 1px;
+  color: var(--seal);
+}
+.strong {
+  margin: 0;
+  font-size: var(--fs-card);
+  font-weight: 700;
+  color: var(--ink);
+}
+.item {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.item:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.no {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--seal-wash);
+  color: var(--seal);
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 2px;
+}
+.item.lv-ok .no {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+.t {
+  margin: 0 0 4px;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+.d {
+  margin: 0;
+  font-size: var(--fs-sub);
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.rows {
+  margin: 6px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  word-break: break-all;
+}
+.step {
+  margin: 0 0 4px;
+  font-size: var(--fs-sub);
+  color: var(--ink-2);
+}
+</style>

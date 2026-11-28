@@ -162,4 +162,24 @@ export const api = {
   run: <T = Record<string, unknown>>(body: RunPayload) => post<T>('/api/run', body),
   clearColumn: <T = Record<string, unknown>>(body: RunPayload) => post<T>('/api/clear-column', body),
   openForm: (path: string) => post<{ ok: boolean; file: string }>('/api/open-form', { path }),
+  ask: (q: string) => post<AskResponse>('/api/ask', { q }),
+}
+
+export interface AskCheck {
+  level: 'err' | 'warn' | 'ok'
+  title: string
+  detail: string
+  rows: string[]
+}
+
+export interface AskResponse {
+  ok?: boolean
+  intent: string
+  question: string
+  title: string
+  summary: string
+  checks: AskCheck[]
+  next: string[]
+  suggestions?: string[]
+  elapsedMs?: number
 }

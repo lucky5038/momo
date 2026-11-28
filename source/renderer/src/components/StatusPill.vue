@@ -25,7 +25,7 @@ const onSettings = computed(() => route.path === '/settings')
       <span>账套</span><strong>{{ app.database }}</strong>
     </div>
 
-    <span class="nb" title="预留位：N-B（规划中）"><b>预留 · N-B</b></span>
+    <button class="nb" type="button" title="问 N-B 一句（只读检查）" @click="router.push(&#39;/ask&#39;)"><b>N-B · 问一句</b></button>
 
     <button
       class="icon"
@@ -97,6 +97,10 @@ const onSettings = computed(() => route.path === '/settings')
 }
 
 .nb {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;

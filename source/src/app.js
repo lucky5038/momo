@@ -2100,6 +2100,97 @@ async function handleOpenForm(req, res) {
   }
 }
 
+// ===== N-B 一句话诊断（只读） =====
+const ASK_INTENTS = [
+  {
+    id: 'draft-throw',
+    title: '采购底稿转不出采购单',
+    keywords: ['抛转', '抛不出去', '抛不了', '转采购单', '采购底稿', '底稿']
+  }
+];
+
+async function readOnlyQuery(p, sql) {
+  const r = await p.request().query(sql);
+  return r.recordset || [];
+}
+
+async function askDraftThrow(p) {
+  const checks = [];
+  const pend = await readOnlyQuery(p, "SELECT TOP 10 HCA001 AS no, CONVERT(varchar(10), HCA003, 112) AS d FROM DCSHCA WHERE HCA905 = 0 ORDER BY HCA003 DESC");
+  if (pend.length) {
+    checks.push({
+      level: 'err',
+      title: '有 ' + pend.length + ' 张底稿还没有审核',
+      detail: '底稿必须先审核，才会出现在采购单的抛转列表里。',
+      rows: pend.map(function (x) { return x.no + '（' + (x.d || '') + '）'; })
+    });
+  } else {
+    checks.push({ level: 'ok', title: '底稿都审核过了', detail: '没有查到未审核的采购底稿。', rows: [] });
+  }
+  const zero = await readOnlyQuery(p, "SELECT COUNT(*) AS c FROM DCSHCB WHERE HCB007 = 0");
+  const zc = zero.length ? Number(zero[0].c) : 0;
+  if (zc > 0) {
+    checks.push({
+      level: 'warn',
+      title: '明细里有 ' + zc + ' 行单价为 0',
+      detail: '抛转时要取采购单价，没有价格的行会被拦下。',
+      rows: []
+    });
+  } else {
+    checks.push({ level: 'ok', title: '明细单价都有值', detail: '没有查到单价为 0 的明细行。', rows: [] });
+  }
+  const bad = checks.filter(function (c) { return c.level !== 'ok'; });
+  return {
+    title: '采购底稿转不出采购单',
+    summary: bad.length
+      ? '查到 ' + bad.length + ' 个原因，按下面的顺序处理就能抛转。'
+      : '没查到明显问题，可能要看具体是哪一张底稿。',
+    checks: checks,
+    next: bad.length
+      ? ['先在「采购底稿」里把上面几张审核掉', '再回采购单点【抛转】，列表里就能选到它们']
+      : ['告诉我具体是哪一张底稿（单号），我再往下查']
+  };
+}
+
+async function handleAsk(req, res) {
+  const t0 = Date.now();
+  let body = {};
+  try {
+    const raw = await readBody(req);
+    body = raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    body = {};
+  }
+  const q = String(body.q || '').trim();
+  if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
+  const hit = ASK_INTENTS.find(function (it) {
+    return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });
+  });
+  if (!hit) {
+    return sendJSON(res, 200, {
+      ok: true,
+      intent: 'unknown',
+      question: q,
+      title: '这个问题我还不会查',
+      summary: '我只做只读检查，目前能查下面这几类；你把问题换个说法也可以。',
+      suggestions: ['采购底稿抛转不了', '明细单价是 0 会怎样', '底稿没审核能不能抛转'],
+      checks: [],
+      next: [],
+      elapsedMs: Date.now() - t0
+    });
+  }
+  try {
+    const p = await getPool();
+    const out = await askDraftThrow(p);
+    out.ok = true;
+    out.intent = hit.id;
+    out.question = q;
+    out.elapsedMs = Date.now() - t0;
+    sendJSON(res, 200, out);
+  } catch (e) {
+    sendJSON(res, 500, { error: '查库失败：' + e.message });
+  }
+}
 const router = {
   '/api/meta': handleMeta,
   '/api/cleaning/inspect': handleCleaningInspect,
@@ -2111,6 +2202,7 @@ const router = {
   '/api/cleaning/generate': handleCleaningGenerate,
   '/api/cleaning/reveal': handleCleaningReveal,
   '/api/open-form': handleOpenForm,
+  '/api/ask': handleAsk,
   '/api/run': handleRun,
   '/api/clear-column': handleClearColumn,
   '/api/databases': handleDatabases,
