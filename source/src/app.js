@@ -2636,11 +2636,167 @@ try {
   }
 }
 
+// ===== 安装：快速复制 TPA 目录（客户机免安装免补丁） =====
+// 现场做法：服务器装好并打好补丁后，其他用户机直接拷服务器的 TPA 目录即可。
+let copyJob = null;
+
+const COPY_EXCLUDE_DIRS = ['user', 'log', 'Temp', 'temp', 'update', 'SQL2008', '$RECYCLE.BIN'];
+// SQL 的 .mdf/.ldf 在服务器上是被占用的，而且客户机不需要，直接排除
+const COPY_EXCLUDE_FILES = ['*.mdf', '*.ldf', '*.ndf', '*.bak'];
+
+function copyStatusPayload() {
+  if (!copyJob) return { running: false, done: false, log: [], from: '', to: '', elapsedMs: 0 };
+  return {
+    running: copyJob.running,
+    done: copyJob.done,
+    code: copyJob.code,
+    ok: copyJob.ok === true,
+    from: copyJob.from,
+    to: copyJob.to,
+    elapsedMs: Date.now() - copyJob.startedAt,
+    log: copyJob.log.slice(-40),
+    summary: copyJob.summary || ''
+  };
+}
+
+async function handleInstallCopyStart(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    const from = String(body.from || '').trim();
+    const to = String(body.to || 'D:\\TPA').trim();
+    if (!from) return sendJSON(res, 400, { error: '请填写源目录（服务器上已打补丁的 TPA 目录）' });
+    if (!fs.existsSync(from)) return sendJSON(res, 400, { error: '源目录不存在：' + from });
+    if (!fs.existsSync(path.join(from, 'TpaMain.exe'))) {
+      return sendJSON(res, 400, { error: '这个目录不像 TPA 目录（没找到 TpaMain.exe）' });
+    }
+    if (path.resolve(from).toLowerCase() === path.resolve(to).toLowerCase()) {
+      return sendJSON(res, 400, { error: '源和目标不能是同一个目录' });
+    }
+    if (copyJob && copyJob.running) return sendJSON(res, 409, { error: '上一次复制还在跑，先等它结束或取消' });
+
+    const args = [
+      from,
+      to,
+      '/E',
+      '/COPY:DAT',
+      '/DCOPY:T',
+      '/R:0',
+      '/W:0',
+      '/NFL',
+      '/NDL',
+      '/NJH',
+      '/NP',
+      '/XD'
+    ]
+      .concat(COPY_EXCLUDE_DIRS)
+      .concat(['/XF'])
+      .concat(COPY_EXCLUDE_FILES);
+
+    // robocopy 的输出是 OEM 代码页（中文会乱码），包一层 PowerShell 并强制 UTF-8
+    const psLine = 'robocopy ' + args.map((a) => (/[\s]/.test(a) ? '"' + a + '"' : a)).join(' ');
+    const script = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+${psLine}
+exit $LASTEXITCODE
+`;
+    copyJob = { running: true, done: false, code: null, from, to, startedAt: Date.now(), log: [], summary: '', child: null };
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    const child = spawn(
+      'powershell',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      { windowsHide: true }
+    );
+    copyJob.child = child;
+    const push = (line) => {
+      const t = String(line || '').trim();
+      if (!t) return;
+      copyJob.log.push(t);
+      if (copyJob.log.length > 200) copyJob.log.splice(0, copyJob.log.length - 200);
+    };
+    child.stdout.on('data', (d) => String(d).split(/\r?\n/).forEach(push));
+    child.stderr.on('data', (d) => String(d).split(/\r?\n/).forEach(push));
+    child.on('error', (e) => {
+      copyJob.running = false;
+      copyJob.done = true;
+      copyJob.code = -1;
+      push('启动 robocopy 失败：' + e.message);
+    });
+    child.on('close', (code) => {
+      copyJob.running = false;
+      copyJob.done = true;
+      copyJob.code = code;
+      // robocopy: 0-7 都是成功（1=复制了文件，2=有多余文件，3=两者）
+      copyJob.ok = code !== null && code < 8;
+      copyJob.summary =
+        copyJob.ok
+          ? '复制完成，目标目录可以直接用（已经是打过补丁的版本）'
+          : '复制结束但返回码 ' + code + '，看下面日志';
+      push('退出码 ' + code);
+    });
+    sendJSON(res, 200, { ok: true, from, to, started: true });
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
+async function handleInstallCopyStatus(req, res) {
+  sendJSON(res, 200, copyStatusPayload());
+}
+
+async function handleInstallCopyCancel(req, res) {
+  try {
+    if (copyJob && copyJob.child) {
+      copyJob.child.kill();
+      copyJob.running = false;
+      copyJob.done = true;
+      copyJob.code = -2;
+      copyJob.summary = '已取消';
+    }
+    sendJSON(res, 200, { ok: true });
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
+/** 启动易助自带的工具（联机向导等），路径来自已安装的 TPA 目录 */
+async function handleInstallLaunchTpa(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    const tool = String(body.tool || 'connect');
+    const dir = String(body.dir || '');
+    const TPA_DIRS = [dir, 'D:\\TPA', 'C:\\TPA', path.join(process.env.ProgramFiles || 'C:\\Program Files', 'TPA')]
+      .filter(Boolean);
+    const base = TPA_DIRS.find((d) => fs.existsSync(path.join(d, 'TpaMain.exe')));
+    if (!base) return sendJSON(res, 400, { error: '这台机器没装易助（没找到 TPA 目录）' });
+    const tools = {
+      connect: 'StartUpWizard.exe',
+      main: 'TpaMain.exe',
+      update: 'PlusUpdate.exe'
+    };
+    const exe = path.join(base, tools[tool] || tools.connect);
+    if (!fs.existsSync(exe)) return sendJSON(res, 400, { error: '找不到程序：' + exe });
+    const script = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Start-Process -FilePath ${psQuote(exe)} -WorkingDirectory ${psQuote(base)} -ErrorAction Stop
+'ok'
+`;
+    const r = await runPS(script, 45000);
+    if (!r.ok) return sendJSON(res, 500, { error: '启动失败：' + (r.stderr || r.error) });
+    sendJSON(res, 200, { ok: true, exe });
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
 const router = {
   '/api/install/status': handleInstallStatus,
   '/api/install/mount': handleInstallMount,
   '/api/install/unmount': handleInstallUnmount,
   '/api/install/launch': handleInstallLaunch,
+  '/api/install/copy-start': handleInstallCopyStart,
+  '/api/install/copy-status': handleInstallCopyStatus,
+  '/api/install/copy-cancel': handleInstallCopyCancel,
+  '/api/install/launch-tpa': handleInstallLaunchTpa,
   '/api/meta': handleMeta,
   '/api/cleaning/inspect': handleCleaningInspect,
   '/api/cleaning/templates': handleCleaningTemplates,

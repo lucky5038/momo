@@ -4,9 +4,9 @@
  *  2) 挂载 ISO，直接启动易助安装程序（主界面 / 服务端 / 客户端）
  *  3) 装完引导去做联机测试（复用系统设置里那套连库测试）
  *  自动化的下限：这一步只负责"帮客户把安装程序端到面前"，不代装、不改系统。 */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, type InstallStatus } from '../api/client'
+import { api, type InstallCopyStatus, type InstallStatus } from '../api/client'
 import { errorMessage } from '../lib/error'
 import { toast } from '../lib/toast'
 
@@ -14,10 +14,16 @@ const router = useRouter()
 
 const st = ref<InstallStatus | null>(null)
 const loading = ref(false)
-const busy = ref<'' | 'mount' | 'unmount' | 'launch'>('')
+const busy = ref<'' | 'mount' | 'unmount' | 'launch' | 'wizard'>('')
 const statusText = ref('')
 const statusKind = ref<'ok' | 'err' | 'warn' | ''>('')
 let statusTimer = 0
+
+/** 快速复制：服务器上打好补丁的 TPA 目录 → 本机 */
+const copyFrom = ref('')
+const copyTo = ref('D:\\TPA')
+const copy = ref<InstallCopyStatus | null>(null)
+let copyTimer = 0
 
 function setStatus(text: string, kind: 'ok' | 'err' | 'warn' = 'ok') {
   statusText.value = text
@@ -88,11 +94,89 @@ async function onLaunch(target: 'menu' | 'server' | 'client') {
 }
 
 function gotoTestConn() {
-  toast('装完先做联机测试：填服务器地址 + 数据库账号密码', 'ok')
+  toast('这是我们自己的连接测试，用来核对账号密码能不能通', 'ok')
   void router.push('/settings')
 }
 
-onMounted(() => void loadStatus())
+/** 易助自带的「联机向导」，不是我们软件的连接测试 */
+async function onLaunchWizard() {
+  if (busy.value) return
+  busy.value = 'wizard'
+  try {
+    const r = await api.installLaunchTpa('connect')
+    setStatus(`已打开易助联机向导（${r.exe}）：填服务器地址 + 数据库账号密码，测试通过再往下走`, 'ok')
+  } catch (e) {
+    setStatus(errorMessage(e), 'err')
+  } finally {
+    busy.value = ''
+  }
+}
+
+/** 快速复制：拷服务器的 TPA 目录过来，免安装免补丁 */
+async function onCopyStart() {
+  if (!copyFrom.value.trim()) {
+    setStatus('先填服务器上的 TPA 目录，例如 \\\\服务器名\\D$\\TPA', 'warn')
+    return
+  }
+  try {
+    await api.installCopyStart(copyFrom.value.trim(), copyTo.value.trim() || 'D:\\TPA')
+    setStatus('开始复制，可以放着不管，完成后会提示', 'ok')
+    void pollCopy()
+  } catch (e) {
+    setStatus(errorMessage(e), 'err')
+  }
+}
+
+async function onCopyCancel() {
+  try {
+    await api.installCopyCancel()
+    await refreshCopy()
+  } catch (e) {
+    setStatus(errorMessage(e), 'err')
+  }
+}
+
+async function refreshCopy() {
+  try {
+    const s = await api.installCopyStatus()
+    copy.value = s
+    if (s.done && s.code != null) {
+      window.clearTimeout(copyTimer)
+      if (s.ok) {
+        setStatus('复制完成：目标机器的易助不用再装、也不用打补丁', 'ok')
+        await loadStatus(true)
+      } else {
+        setStatus(s.summary || '复制失败，看日志', 'err')
+      }
+    }
+  } catch {
+    /* 轮询失败不打扰用户 */
+  }
+}
+
+async function pollCopy() {
+  window.clearTimeout(copyTimer)
+  await refreshCopy()
+  if (copy.value?.running) {
+    copyTimer = window.setTimeout(() => void pollCopy(), 1500)
+  }
+}
+
+const copyElapsed = computed(() => {
+  const ms = copy.value?.elapsedMs ?? 0
+  const s = Math.floor(ms / 1000)
+  return s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`
+})
+
+onMounted(() => {
+  void loadStatus()
+  void pollCopy()
+})
+
+onUnmounted(() => {
+  window.clearTimeout(statusTimer)
+  window.clearTimeout(copyTimer)
+})
 </script>
 
 <template>
@@ -128,8 +212,8 @@ onMounted(() => void loadStatus())
         </template>
       </p>
       <div class="acts">
-        <button class="btn" :disabled="!isoReady || !!busy || mountedOk" @click="onMount">
-          {{ busy === 'mount' ? '挂载中…' : '挂载安装包' }}
+        <button class="btn" :disabled="!isoReady || !!busy" @click="onMount">
+          {{ busy === 'mount' ? '挂载中…' : st?.attached ? '重新挂载' : '挂载安装包' }}
         </button>
         <button class="btn ghost" :disabled="!mountedOk || !!busy" @click="onUnmount">
           {{ busy === 'unmount' ? '卸载中…' : '卸载安装包' }}
@@ -163,7 +247,40 @@ onMounted(() => void loadStatus())
 
     <div class="card">
       <div class="cardHead">
-        <span class="kicker">03 装完做联机测试</span>
+        <span class="kicker">03 快速复制（客户机最省事）</span>
+        <span class="tags">
+          <span v-if="copy?.running" class="tag warn">复制中 {{ copyElapsed }}</span>
+          <span v-else-if="copy?.done && copy?.ok" class="tag ok">复制完成</span>
+          <span v-else-if="copy?.done && copy?.code != null" class="tag err">复制失败</span>
+          <span v-else class="tag">免安装 · 免补丁</span>
+        </span>
+      </div>
+      <p class="hint">
+        服务器那台装好并打好补丁后，把它的 TPA 目录整个拷到客户机就完成安装，<strong>不用再装、也不用再打补丁</strong>。
+        前提是客户机装了 SQL Server 客户端组件、能连服务器库（或者照常装一遍客户端）。
+      </p>
+      <div class="fields">
+        <label class="field">
+          <span>服务器上的 TPA 目录</span>
+          <input v-model="copyFrom" placeholder="\\服务器名\D$\TPA" :disabled="copy?.running" />
+        </label>
+        <label class="field">
+          <span>复制到本机</span>
+          <input v-model="copyTo" placeholder="D:\TPA" :disabled="copy?.running" />
+        </label>
+      </div>
+      <div class="acts">
+        <button class="btn" :disabled="copy?.running" @click="onCopyStart">开始复制</button>
+        <button v-if="copy?.running" class="btn ghost" @click="onCopyCancel">取消</button>
+        <button class="btn ghost" :disabled="!tpaInstalled || !!busy" @click="onLaunchWizard">打开联机向导</button>
+      </div>
+      <p v-if="copy?.summary" class="hint dim">{{ copy.summary }}</p>
+      <pre v-if="copy?.log?.length" class="log">{{ copy.log.slice(-6).join('\n') }}</pre>
+    </div>
+
+    <div class="card">
+      <div class="cardHead">
+        <span class="kicker">04 装完做联机测试</span>
         <span class="tags">
           <span class="tag" :class="sqlReady ? 'ok' : sqlAny ? 'warn' : 'err'">
             {{ sqlReady ? '数据库在跑' : sqlAny ? '数据库已装未启动' : '未发现 SQL Server' }}
@@ -171,11 +288,13 @@ onMounted(() => void loadStatus())
         </span>
       </div>
       <p class="hint">
-        装完打开易助会弹联机向导：服务器地址 + 数据库账号密码，测试通过再进下一步。
-        这一步和我们「系统设置」里的连接测试是同一套。
+        这里打开的是<strong>易助自带的「联机向导」</strong>：填服务器地址 + 数据库账号密码，点「联机测试」，通过后再进下一步。
       </p>
       <div class="acts">
-        <button class="btn" @click="gotoTestConn">去联机测试</button>
+        <button class="btn" :disabled="!tpaInstalled || !!busy" @click="onLaunchWizard">
+          {{ busy === 'wizard' ? '启动中…' : '打开易助联机向导' }}
+        </button>
+        <button class="btn ghost" @click="gotoTestConn">用我们的连接测试先试一下</button>
       </div>
     </div>
 
@@ -353,6 +472,42 @@ code {
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.field input {
+  padding: 7px 10px;
+  font-size: 13px;
+  color: var(--ink-1);
+  background: var(--paper-1);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.field input:disabled {
+  opacity: 0.6;
+}
+.log {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-3);
+  background: rgba(28, 27, 25, 0.04);
+  border-radius: 7px;
+  white-space: pre-wrap;
 }
 .facts {
   margin: 0;
