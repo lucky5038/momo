@@ -2106,6 +2106,11 @@ const ASK_INTENTS = [
     id: 'draft-throw',
     title: '采购底稿转不出采购单',
     keywords: ['抛转', '抛不出去', '抛不了', '转采购单', '采购底稿', '底稿']
+  },
+  {
+    id: 'pending-approvals',
+    title: '还有哪些单据卡在未审核',
+    keywords: ['审核不了', '审核不过', '没审核', '未审核', '卡住', '待审']
   }
 ];
 
@@ -2152,6 +2157,36 @@ async function askDraftThrow(p) {
   };
 }
 
+async function askPendingApprovals(p) {
+  const checks = [];
+  const a = await readOnlyQuery(p, "SELECT COUNT(*) AS c FROM DCSHCA WHERE HCA905 = 0");
+  const b = await readOnlyQuery(p, "SELECT COUNT(*) AS c FROM DCSHDA WHERE HDA905 = 0");
+  const ca = a.length ? Number(a[0].c) : 0;
+  const cb = b.length ? Number(b[0].c) : 0;
+  checks.push({
+    level: ca ? 'err' : 'ok',
+    title: ca ? '采购底稿有 ' + ca + ' 张未审核' : '采购底稿都审核过了',
+    detail: ca ? '底稿审核后才会出现在采购单的抛转列表里。' : '没有查到未审核的采购底稿。',
+    rows: ca
+      ? (await readOnlyQuery(p, "SELECT TOP 5 HCA001 AS no FROM DCSHCA WHERE HCA905 = 0 ORDER BY HCA003 DESC")).map(function (x) { return x.no; })
+      : []
+  });
+  checks.push({
+    level: cb ? 'warn' : 'ok',
+    title: cb ? '进货单有 ' + cb + ' 张未审核' : '进货单都审核过了',
+    detail: cb ? '这些单在仓库/财务那边还是待审状态。' : '没有查到未审核的进货单。',
+    rows: cb
+      ? (await readOnlyQuery(p, "SELECT TOP 5 HDA001 AS no FROM DCSHDA WHERE HDA905 = 0 ORDER BY HDA003 DESC")).map(function (x) { return x.no; })
+      : []
+  });
+  const bad = checks.filter(function (c) { return c.level !== 'ok'; });
+  return {
+    title: '未审核单据清单',
+    summary: bad.length ? '还有 ' + bad.length + ' 类单据没审完。' : '查到的主要单据都审核过了。',
+    checks: checks,
+    next: bad.length ? ['按上面列出的单号先去审核', '审核完再回到对应单据继续下一步'] : ['暂时没有需要处理的单子']
+  };
+}
 async function handleAsk(req, res) {
   const t0 = Date.now();
   let body = {};
@@ -2181,7 +2216,7 @@ async function handleAsk(req, res) {
   }
   try {
     const p = await getPool();
-    const out = await askDraftThrow(p);
+    const out = hit.id === 'pending-approvals' ? await askPendingApprovals(p) : await askDraftThrow(p);
     out.ok = true;
     out.intent = hit.id;
     out.question = q;

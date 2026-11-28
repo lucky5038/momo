@@ -11,7 +11,7 @@ const res = ref<AskResponse | null>(null)
 const err = ref('')
 const route = useRoute()
 
-const SAMPLES = ['采购底稿无法抛转是什么问题', '底稿没审核能不能抛转', '明细单价是 0 会怎样']
+const SAMPLES = ['采购底稿无法抛转是什么问题', '进货单审核不了怎么办', '还有哪些单据卡在未审核']
 
 async function submit(text?: string) {
   const word = (text ?? q.value).trim()
