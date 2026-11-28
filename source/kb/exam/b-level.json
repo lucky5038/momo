@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "builtAt": "2026-11-28T17:40:38.208Z",
+  "builtAt": "2026-11-28T17:46:07.195Z",
   "source": "易助B级题库（docx）",
   "total": 173,
   "kept": 173,
@@ -485,9 +485,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "单元格变量"
+        "A、单元格变量"
       ],
-      "markedOption": "单元格变量"
+      "markedOption": "A、单元格变量"
     },
     {
       "id": "exam-b-42",
@@ -497,9 +497,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "输入框"
+        "A、输入框"
       ],
-      "markedOption": "输入框"
+      "markedOption": "A、输入框"
     },
     {
       "id": "exam-b-43",
@@ -533,9 +533,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "C、20120701"
+        "20120701"
       ],
-      "markedOption": "C、20120701"
+      "markedOption": "20120701"
     },
     {
       "id": "exam-b-46",
@@ -929,7 +929,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "D、以上均可"
+        "A、普通发票",
+        "B、专用发票",
+        "C、其他"
       ],
       "markedOption": "D、以上均可"
     },
@@ -965,7 +967,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "D、以上都不对"
+        "A、供应商信息中的送货地址",
+        "B、公司信息中的营业地址",
+        "C、公司信息中的注册地址"
       ],
       "markedOption": "D、以上都不对"
     },
@@ -1117,9 +1121,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "收发存汇总表"
+        "A、收发存汇总表"
       ],
-      "markedOption": "收发存汇总表"
+      "markedOption": "A、收发存汇总表"
     },
     {
       "id": "exam-b-94",
@@ -1129,9 +1133,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "16个，255"
+        "B、16个，255"
       ],
-      "markedOption": "16个，255"
+      "markedOption": "B、16个，255"
     },
     {
       "id": "exam-b-95",
@@ -1141,9 +1145,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "先对所有数据进行校验，不通过的数据可查看错误原因，通过的数据再选择导入，导入过程中无需用户干预"
+        "A、先对所有数据进行校验，不通过的数据可查看错误原因，通过的数据再选择导入，导入过程中无需用户干预"
       ],
-      "markedOption": "先对所有数据进行校验，不通过的数据可查看错误原因，通过的数据再选择导入，导入过程中无需用户干预"
+      "markedOption": "A、先对所有数据进行校验，不通过的数据可查看错误原因，通过的数据再选择导入，导入过程中无需用户干预"
     },
     {
       "id": "exam-b-96",
@@ -1153,9 +1157,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "商品信息"
+        "C、商品信息"
       ],
-      "markedOption": "商品信息"
+      "markedOption": "C、商品信息"
     },
     {
       "id": "exam-b-97",
@@ -1165,9 +1169,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "订单单身的交易数量-已交数量"
+        "D、订单单身的交易数量-已交数量"
       ],
-      "markedOption": "订单单身的交易数量-已交数量"
+      "markedOption": "D、订单单身的交易数量-已交数量"
     },
     {
       "id": "exam-b-98",
@@ -1177,9 +1181,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "现金流量表可以勾选显示本年累计"
+        "A、现金流量表可以勾选显示本年累计"
       ],
-      "markedOption": "现金流量表可以勾选显示本年累计"
+      "markedOption": "A、现金流量表可以勾选显示本年累计"
     },
     {
       "id": "exam-b-99",
@@ -1189,11 +1193,11 @@
       "questionPositive": "以下关于易助8.2版本中核价单描述正确的是？",
       "negative": true,
       "answer": [
-        "选定码勾选以后，会更新供应商商品价格",
-        "查询按钮可以查看标准进价和历史进价",
-        "多品号、多供应商批量核价"
+        "A、选定码勾选以后，会更新供应商商品价格",
+        "C、查询按钮可以查看标准进价和历史进价",
+        "D、多品号、多供应商批量核价"
       ],
-      "markedOption": "无法查看历史询价"
+      "markedOption": "B、无法查看历史询价"
     },
     {
       "id": "exam-b-100",
@@ -1203,9 +1207,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "借入量"
+        "A、借入量"
       ],
-      "markedOption": "借入量"
+      "markedOption": "A、借入量"
     },
     {
       "id": "exam-b-101",
@@ -1215,11 +1219,11 @@
       "questionPositive": "对于ERP客户端的连接管理以下说法正确的是？",
       "negative": true,
       "answer": [
-        "可自动清除异常退出的客户端连接",
-        "可自行设定清除时间",
-        "可查看连机的客户端信息"
+        "A、可自动清除异常退出的客户端连接",
+        "C、可自行设定清除时间",
+        "D、可查看连机的客户端信息"
       ],
-      "markedOption": "可在维护程序开启作业中直接清除连接用户"
+      "markedOption": "B、可在维护程序开启作业中直接清除连接用户"
     },
     {
       "id": "exam-b-102",
@@ -1229,11 +1233,11 @@
       "questionPositive": "关于出入库流水账以下说法正确的是？",
       "negative": true,
       "answer": [
-        "可查询非存货仓信息",
-        "当期无异动但期初不为0着可打印",
-        "可查询借入单据信息"
+        "B、可查询非存货仓信息",
+        "C、当期无异动但期初不为0着可打印",
+        "D、可查询借入单据信息"
       ],
-      "markedOption": "已注销品号不可查询"
+      "markedOption": "A、已注销品号不可查询"
     },
     {
       "id": "exam-b-103",
@@ -1243,9 +1247,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "未审核的生产入库单"
+        "A、未审核的生产入库单"
       ],
-      "markedOption": "未审核的生产入库单"
+      "markedOption": "A、未审核的生产入库单"
     },
     {
       "id": "exam-b-104",
@@ -1255,11 +1259,11 @@
       "questionPositive": "以下对易助条码【收料】作业说法正确的是？",
       "negative": true,
       "answer": [
-        "采购单一定是已审核且未结束的单子，且该笔明细的品号是非免检产品，且收料数量小于采购数量",
-        "收料单可多采购单合并收料",
-        "可针对单一采购单收料"
+        "A、采购单一定是已审核且未结束的单子，且该笔明细的品号是非免检产品，且收料数量小于采购数量",
+        "B、收料单可多采购单合并收料",
+        "C、可针对单一采购单收料"
       ],
-      "markedOption": "透过该作业，会自动生成ERP的进货检验单"
+      "markedOption": "D、透过该作业，会自动生成ERP的进货检验单"
     },
     {
       "id": "exam-b-105",
@@ -1269,9 +1273,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "若启用批号管理，批号会以实际扫描的条码批号为准"
+        "B、若启用批号管理，批号会以实际扫描的条码批号为准"
       ],
-      "markedOption": "若启用批号管理，批号会以实际扫描的条码批号为准"
+      "markedOption": "B、若启用批号管理，批号会以实际扫描的条码批号为准"
     },
     {
       "id": "exam-b-106",
@@ -1281,9 +1285,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "采购单-收料-分批检验-检验入库"
+        "C、采购单-收料-分批检验-检验入库"
       ],
-      "markedOption": "采购单-收料-分批检验-检验入库"
+      "markedOption": "C、采购单-收料-分批检验-检验入库"
     },
     {
       "id": "exam-b-107",
@@ -1293,9 +1297,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "若启用批号管理，批号会以实际扫描的条码批号为准"
+        "B、若启用批号管理，批号会以实际扫描的条码批号为准"
       ],
-      "markedOption": "若启用批号管理，批号会以实际扫描的条码批号为准"
+      "markedOption": "B、若启用批号管理，批号会以实际扫描的条码批号为准"
     },
     {
       "id": "exam-b-108",
@@ -1305,9 +1309,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "可针对一个供应商的一个商品的入库"
+        "A、可针对一个供应商的一个商品的入库"
       ],
-      "markedOption": "可针对一个供应商的一个商品的入库"
+      "markedOption": "A、可针对一个供应商的一个商品的入库"
     },
     {
       "id": "exam-b-109",
@@ -1317,9 +1321,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "需要按照工单-->发料-->检验-->入库的流程来走"
+        "A、需要按照工单-->发料-->检验-->入库的流程来走"
       ],
-      "markedOption": "需要按照工单-->发料-->检验-->入库的流程来走"
+      "markedOption": "A、需要按照工单-->发料-->检验-->入库的流程来走"
     },
     {
       "id": "exam-b-110",
@@ -1329,9 +1333,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "委外单-委外送料-委外直接入库"
+        "A、委外单-委外送料-委外直接入库"
       ],
-      "markedOption": "委外单-委外送料-委外直接入库"
+      "markedOption": "A、委外单-委外送料-委外直接入库"
     },
     {
       "id": "exam-b-111",
@@ -1341,9 +1345,9 @@
       "questionPositive": null,
       "negative": false,
       "answer": [
-        "前置单据是已审核未验收完的委外收料单"
+        "D、前置单据是已审核未验收完的委外收料单"
       ],
-      "markedOption": "前置单据是已审核未验收完的委外收料单"
+      "markedOption": "D、前置单据是已审核未验收完的委外收料单"
     },
     {
       "id": "exam-b-112",
@@ -1353,11 +1357,11 @@
       "questionPositive": "以下关于易助条码库存查询说法正确的是？",
       "negative": true,
       "answer": [
-        "可以按仓库查询",
-        "可以显示库存为0的品号",
-        "可以按批次查询"
+        "A、可以按仓库查询",
+        "B、可以显示库存为0的品号",
+        "D、可以按批次查询"
       ],
-      "markedOption": "可按商品分类查询"
+      "markedOption": "C、可按商品分类查询"
     },
     {
       "id": "exam-b-113",
@@ -1367,11 +1371,11 @@
       "questionPositive": "以下关于易助条码报工说法正确的是？",
       "negative": true,
       "answer": [
-        "扣款数不可以大于报工数",
-        "可同步生成移转单",
-        "扫描工单单号-来源类别-工序条码"
+        "A、扣款数不可以大于报工数",
+        "B、可同步生成移转单",
+        "C、扫描工单单号-来源类别-工序条码"
       ],
-      "markedOption": "员工不是必选项"
+      "markedOption": "D、员工不是必选项"
     },
     {
       "id": "exam-b-114",
@@ -1381,11 +1385,11 @@
       "questionPositive": "关于易助条码PDA用户登陆说法正确的是？",
       "negative": true,
       "answer": [
-        "可查询PDA登陆用户信息",
-        "可清除PDA登陆用户",
-        "可单独设置PDA用户作业权限"
+        "B、可查询PDA登陆用户信息",
+        "C、可清除PDA登陆用户",
+        "D、可单独设置PDA用户作业权限"
       ],
-      "markedOption": "登陆密码可为空"
+      "markedOption": "A、登陆密码可为空"
     },
     {
       "id": "exam-b-115",

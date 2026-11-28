@@ -32,7 +32,13 @@ const lines = text
 const questions = []
 let cur = null
 const push = () => {
-  if (cur && cur.options.length) questions.push(cur)
+  if (cur && cur.options.length) {
+    // 字母缺失的选项（如首个选项没写「A、」）按位置补齐 A/B/C/D，便于前端去掉前缀
+    if (cur.options.some((o) => !o.key)) {
+      cur.options = cur.options.map((o, i) => ({ ...o, key: String.fromCharCode(65 + i) }))
+    }
+    questions.push(cur)
+  }
   cur = null
 }
 
@@ -84,6 +90,13 @@ function toPositive(q) {
     .replace('不包括', '包括')
 }
 
+/** 选项文本是纯数字时（"3 / 4 / 5 / 6" 这种），去掉 A、前缀只留数字 */
+function label(o) {
+  const t = String(o.text || '').trim()
+  if (!o.key || /^\d+$/.test(t)) return t
+  return `${o.key}、${t}`
+}
+
 // 2) 按题型决定收录什么
 const entries = []
 const skipped = []
@@ -100,6 +113,25 @@ for (const q of questions) {
     skipped.push({ no: q.no, reason: '没有标记正确答案', question: q.question })
     continue
   }
+  // 「以上均可 / 以上都对 / A、B、C 均正确」：标记项是兜底选项时，等于「其余选项都正确」
+  const ALL_RE = /^(以上|上述|上面).{0,4}(均|都|全)/;
+  const isAllOfAbove = (o) => ALL_RE.test(o.text)
+  if (marked.some(isAllOfAbove)) {
+    const rest = q.options.filter((o) => !isAllOfAbove(o))
+    if (rest.length >= 2) {
+      entries.push({
+        id: `exam-b-${q.no ?? entries.length + 1}`,
+        source: '易助B级题库',
+        no: q.no,
+        question: q.question,
+        questionPositive: null,
+        negative: false,
+        answer: rest.map(label),
+        markedOption: marked.map(label).join(' / '),
+      })
+      continue
+    }
+  }
   // 「哪个不正确」：被标记的那项描述的是错的做法，收其余选项
   const picks = negative ? q.options.filter((o) => !o.marked) : marked
   if (!picks.length) {
@@ -113,8 +145,8 @@ for (const q of questions) {
     question: q.question,
     questionPositive: negative ? toPositive(q.question) : null,
     negative,
-    answer: picks.map((o) => (o.key ? `${o.key}、${o.text}` : o.text)),
-    markedOption: marked.map((o) => (o.key ? `${o.key}、${o.text}` : o.text)).join(' / '),
+    answer: picks.map(label),
+    markedOption: marked.map(label).join(' / '),
   })
 }
 
