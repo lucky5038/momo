@@ -31,6 +31,7 @@ const {
   canPreview,
   clearEnabled,
   preview,
+  probe,
   previewing,
   executing,
   busy,
@@ -280,7 +281,6 @@ async function onExecute() {
         <strong>{{ previewTitle }}</strong>
         <span class="sub">共 {{ preview.totalRows ?? 0 }} 行待填入</span>
       </div>
-      <p v-for="b in banners" :key="b.text" class="sub" :class="b.kind">{{ b.text }}</p>
       <p v-if="sampleNote" class="sub">{{ sampleNote }}</p>
       <table v-if="preview.sample && preview.sample.length" class="grid">
         <thead>
@@ -300,7 +300,19 @@ async function onExecute() {
           </tr>
         </tbody>
       </table>
-      <template v-else><p class="sub">本次没有需要填入的行。</p><p class="sub">{{ emptyHint }}</p></template>
+      <template v-else>
+            <p v-if="probe" class="sub">按「只填空」没有可填的行；<b>如果勾选「强制覆盖」，会写入 {{ probe.total }} 行</b>（下面是要写入的样本，只看不写）。</p>
+            <p v-else class="sub">没有可填的行。</p>
+            <table v-if="probe" class="rows">
+              <thead><tr><th>单号</th><th>序号</th><th>现值</th><th>应带</th></tr></thead>
+              <tbody>
+                <tr v-for="(r, i) in probe.sample" :key="'p' + i">
+                  <td>{{ r['单号'] }}</td><td>{{ r['序号'] }}</td>
+                  <td>{{ r['现值'] ? r['现值'] : '—' }}</td><td>{{ r['应带'] }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
     </div>
 
     <div v-if="result" class="block">

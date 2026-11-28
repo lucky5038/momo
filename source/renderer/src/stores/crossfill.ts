@@ -9,7 +9,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '../api/client'
 import { clearColumn, fetchMeta, runFill, isCustomColumn } from '../api/crossfill'
-import type { ClearResponse, Meta, PreviewResponse, RunRequest, RunResponse } from '../api/crossfill'
+import type { ClearResponse, Meta, PreviewResponse, RunRequest, RunResponse , PreviewRow } from '../api/crossfill'
 import { useStatus } from '../composables/useStatus'
 import { errorMessage } from '../lib/error'
 import { toast } from '../lib/toast'
@@ -36,6 +36,7 @@ export const useCrossFillStore = defineStore('crossfill', () => {
   const mergeDisplay = ref(false)
 
   const preview = ref<PreviewResponse | null>(null)
+  const probe = ref<{ total: number; sample: PreviewRow[] } | null>(null)
   const previewKey = ref('')
   const previewing = ref(false)
   const executing = ref(false)
@@ -235,6 +236,15 @@ export const useCrossFillStore = defineStore('crossfill', () => {
       preview.value = resp
       previewKey.value = keyOf(req)
       const total = resp.totalRows ?? 0
+      probe.value = null
+      if (!force.value && total === 0) {
+        try {
+          const alt = await runFill<PreviewResponse>({ ...req, force: true })
+          if (seq === runSeq) probe.value = (alt.totalRows ?? 0) > 0 ? { total: alt.totalRows ?? 0, sample: alt.sample || [] } : null
+        } catch {
+          if (seq === runSeq) probe.value = null
+        }
+      }
       const shown = resp.sample?.length ?? 0
       const truncated = shown > 0 && shown < total ? `（预览表仅显示前 ${shown} 行）` : ''
       status.set('ok', `预览完成：共 ${total} 行待填入${truncated}，审阅后点「执行」。`)
@@ -293,13 +303,13 @@ export const useCrossFillStore = defineStore('crossfill', () => {
     const body = { docId: docId.value, tgtCol: col, confirm: false }
     clearing.value = true
     try {
-      const probe = await clearColumn(body)
+      const clr = await clearColumn(body)
       if (seq !== runSeq) return null
-      const count = probe.count ?? 0
+      const count = clr.count ?? 0
       if (!count) {
         clearRunState()
         status.set('ok', '该列没有可清除的值')
-        return probe
+        return clr
       }
       const who = `${curDoc.value?.name ?? docId.value} · ${col}`
       if (!window.confirm(`确认清除 ${who} 的全部 ${count} 个非空值？\n清除前自动整库备份。`)) return null
@@ -340,6 +350,7 @@ export const useCrossFillStore = defineStore('crossfill', () => {
     clearEnabled,
     defaultValCol,
     preview,
+    probe,
     previewing,
     executing,
     busy,
