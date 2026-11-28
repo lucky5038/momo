@@ -2121,6 +2121,8 @@ const KB_DIRS = [
   process.env.NB_KB_DIR || path.join(BASE_DIR, 'kb')
 ];
 let kbCache = null;
+// [[别名, 标准写法], ...] 长词优先
+let kbSyn = [];
 
 function readKbJson(file) {
   try {
@@ -2159,11 +2161,28 @@ function loadKb() {
   KB_DIRS.forEach(function (dir) {
     const exam = path.join(dir, 'exam');
     collectKbFiles(exam, 'exam', files);
-    ['rules.json', 'reference.json'].forEach(function (n) {
+    ['rules.json', 'reference.json', 'faq.json'].forEach(function (n) {
       const f = path.join(dir, n);
       if (fs.existsSync(f)) files.push({ kind: n.replace('.json', ''), file: f });
     });
   });
+  // 同义词：每组第一个是标准写法，别名在算相似度前先替换成标准写法
+  kbSyn = [];
+  KB_DIRS.forEach(function (dir) {
+    const f = path.join(dir, 'synonyms.json');
+    const data = fs.existsSync(f) ? readKbJson(f) : null;
+    const groups = (data && data.groups) || [];
+    groups.forEach(function (g) {
+      if (!Array.isArray(g) || g.length < 2) return;
+      const canon = String(g[0]);
+      for (let i = 1; i < g.length; i++) {
+        const alias = String(g[i] || '');
+        if (alias && alias !== canon) kbSyn.push([alias, canon]);
+      }
+    });
+  });
+  // 长词优先，避免「报工单」被「报工」先替换掉
+  kbSyn.sort(function (x, y) { return y[0].length - x[0].length; });
   const docs = [];
   files.forEach(function (it) {
     const data = readKbJson(it.file);
@@ -2189,7 +2208,13 @@ function loadKb() {
 }
 
 function kbBigrams(text) {
-  const s = String(text).replace(/[\s，。、；：？！“”‘’（）()《》【】,.;:?!"'\-_/\\]+/g, '');
+  let s = String(text).replace(/[\s，。、；：？！“”‘’（）()《》【】,.;:?!"'\-_/\\]+/g, '');
+  if (kbSyn.length) {
+    for (let i = 0; i < kbSyn.length; i++) {
+      const alias = kbSyn[i][0];
+      if (s.indexOf(alias) >= 0) s = s.split(alias).join(kbSyn[i][1]);
+    }
+  }
   const out = [];
   for (let i = 0; i < s.length - 1; i++) out.push(s.slice(i, i + 2));
   return out;
