@@ -2176,6 +2176,7 @@ function loadKb() {
         kind: it.kind,
         source: e.source || it.kind,
         question: String(e.question),
+        questionRaw: e.questionRaw ? String(e.questionRaw) : '',
         questionPositive: e.questionPositive ? String(e.questionPositive) : '',
         answer: Array.isArray(e.answer) ? e.answer : e.answer ? [String(e.answer)] : [],
         negative: !!e.negative,
@@ -2216,8 +2217,9 @@ function askKb(q, limit) {
   const scored = kb.docs
     .map(function (d) {
       const s1 = kbScore(q, d.question);
-      const s2 = d.questionPositive ? kbScore(q, d.questionPositive) : 0;
-      return { doc: d, score: Math.max(s1, s2) };
+      const s2 = d.questionRaw ? kbScore(q, d.questionRaw) : 0;
+      const s3 = d.questionPositive ? kbScore(q, d.questionPositive) : 0;
+      return { doc: d, score: Math.max(s1, s2, s3) };
     })
     .filter(function (x) {
       return x.score >= 0.42;
@@ -2234,7 +2236,7 @@ function askKb(q, limit) {
     const key = s.doc.question.slice(0, 30);
     if (used.has(key)) continue;
     used.add(key);
-    out.push({ kind: s.doc.kind, question: s.doc.question, questionPositive: s.doc.questionPositive, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
+    out.push({ kind: s.doc.kind, question: s.doc.question, questionRaw: s.doc.questionRaw, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
     if (out.length >= (limit || 3)) break;
   }
   return out;
@@ -2371,7 +2373,7 @@ async function handleAsk(req, res) {
   const q = String(body.q || '').trim();
   if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
   // 先问知识库（题库/规则/经验说法）：知识库是有出处的原题，命中就直接答，优先级高于关键词诊断
-  const kbHits = askKb(q, 3);
+  const kbHits = askKb(q, 1);
   if (kbHits.length) {
     return sendJSON(res, 200, {
       ok: true,

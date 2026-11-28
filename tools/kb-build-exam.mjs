@@ -142,7 +142,9 @@ for (const q of questions) {
     id: `exam-b-${q.no ?? entries.length + 1}`,
     source: '易助B级题库',
     no: q.no,
-    question: q.question,
+    // 反向题：展示与检索都用改写成正向的题干，原问法留一份备查
+    question: negative ? toPositive(q.question) : q.question,
+    questionRaw: negative ? q.question : null,
     questionPositive: negative ? toPositive(q.question) : null,
     negative,
     answer: picks.map(label),

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "builtAt": "2026-11-28T17:46:07.195Z",
+  "builtAt": "2026-11-28T17:53:58.326Z",
   "source": "易助B级题库（docx）",
   "total": 173,
   "kept": 173,
@@ -11,6 +11,7 @@
       "source": "易助B级题库",
       "no": 2,
       "question": "当【基本工资项目】选择类型为字符型时，以下哪些信息是可更改的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -23,6 +24,7 @@
       "source": "易助B级题库",
       "no": 3,
       "question": "以下关于【工资项目】作业描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -34,7 +36,8 @@
       "id": "exam-b-4",
       "source": "易助B级题库",
       "no": 4,
-      "question": "以下关于【计件工资信息】作业描述不正确的是?",
+      "question": "以下关于【计件工资信息】作业描述正确的是?",
+      "questionRaw": "以下关于【计件工资信息】作业描述不正确的是?",
       "questionPositive": "以下关于【计件工资信息】作业描述正确的是?",
       "negative": true,
       "answer": [
@@ -48,6 +51,7 @@
       "source": "易助B级题库",
       "no": 5,
       "question": "如果要查看无工资类别的人员信息，可以查看以下那个报表?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -60,6 +64,7 @@
       "source": "易助B级题库",
       "no": 6,
       "question": "如何把调整单根据商品的不同的会计分类分别抛转到不同的存货科目上?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -72,6 +77,7 @@
       "source": "易助B级题库",
       "no": 7,
       "question": "下列有关会计凭证的说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -84,6 +90,7 @@
       "source": "易助B级题库",
       "no": 8,
       "question": "凭证标错后，不可进行以下何种操作?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -96,6 +103,7 @@
       "source": "易助B级题库",
       "no": 9,
       "question": "假如某企业所有者权益账户本期贷方发生额是1200万元，本期借方发生额为1500万元，期末余额为1300万元，则期初余额为多少?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -108,6 +116,7 @@
       "source": "易助B级题库",
       "no": 10,
       "question": "系统对资金及往来科目进行赤字控制，下列哪种类型科目不受管控？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -120,6 +129,7 @@
       "source": "易助B级题库",
       "no": 11,
       "question": "在会计参数中勾选‘制单权限控制到凭证类别’，并在‘用户限定凭证类别中’对用户A不进行设置，则表示",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -132,6 +142,7 @@
       "source": "易助B级题库",
       "no": 12,
       "question": "会计参数设定‘合并凭证显示’，新增一个会计凭证保存后，不需要进行展开操作即可继续审核等操作，原因是?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -144,6 +155,7 @@
       "source": "易助B级题库",
       "no": 13,
       "question": "将应交增值税科目540201在2012年4月的本期净发生额的7%转入维护城建税科目中，应使用哪支作业?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -156,6 +168,7 @@
       "source": "易助B级题库",
       "no": 14,
       "question": "系统本位币为人民币，2121科目4月有一笔会计凭证，借方发生额为港币，原币金额为10，汇率为1.04。每日汇率记录档4月30日生效的调整汇率是1.3，汇兑损益结转时输入调整汇率1.1，则生成的汇兑损益的凭证汇率是?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -168,6 +181,7 @@
       "source": "易助B级题库",
       "no": 15,
       "question": "当暂估方式选择'单到回冲'时，收到采购发票后，需要手动找到对应的进货暂估凭证进行红冲，然后把采购发票抛凭证，是吗？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -180,6 +194,7 @@
       "source": "易助B级题库",
       "no": 16,
       "question": "会计当前现行年月5月，用户要把5月及之前月份的进货单抛转暂估凭证，应该选何种凭证日期决定方式？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -192,6 +207,7 @@
       "source": "易助B级题库",
       "no": 17,
       "question": "会计科目预算可按以下何种项目进行核算？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -204,6 +220,7 @@
       "source": "易助B级题库",
       "no": 18,
       "question": "期末自定义转账时，可转账的金额是已记账凭证的发生额",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -216,6 +233,7 @@
       "source": "易助B级题库",
       "no": 19,
       "question": "每月自动转账把管理费用的余额转出，转入主营业务成本科目，可用何种方式？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -228,6 +246,7 @@
       "source": "易助B级题库",
       "no": 20,
       "question": "【账簿清理】作业不能实现的功能是哪些？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -240,6 +259,7 @@
       "source": "易助B级题库",
       "no": 21,
       "question": "查看某一段时间内的现金科目或非现金科目的会计凭证，可查看哪个报表?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -252,6 +272,7 @@
       "source": "易助B级题库",
       "no": 22,
       "question": "损益结转之后，本年利润科目的本期借方金额表示？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -264,6 +285,7 @@
       "source": "易助B级题库",
       "no": 23,
       "question": "本月5901科目有一张会计凭证，借5901科目100，贷1001科目100，月末做损益结转，勾选‘按本期余额的相反方向结转’，则生成的会计凭证是?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -276,6 +298,7 @@
       "source": "易助B级题库",
       "no": 24,
       "question": "进货单在上月，采购发票在本月的，则本月进货价差调整单是否需要抛转凭证",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -288,6 +311,7 @@
       "source": "易助B级题库",
       "no": 25,
       "question": "进货单在本月，本月开具采购发票的，则本月进货价差调整单是否需要抛转凭证",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -300,6 +324,7 @@
       "source": "易助B级题库",
       "no": 26,
       "question": "委托代销的销售发票如何抛凭证",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -312,6 +337,7 @@
       "source": "易助B级题库",
       "no": null,
       "question": "27131借方科目余额是指1131科目余额借方金额？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -324,6 +350,7 @@
       "source": "易助B级题库",
       "no": 28,
       "question": "会计凭证输入本币金额根据汇率反算原币金额的快捷键是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -336,6 +363,7 @@
       "source": "易助B级题库",
       "no": 29,
       "question": "借贷不平衡的常用凭证是否可以保存？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -348,6 +376,7 @@
       "source": "易助B级题库",
       "no": 30,
       "question": "在录入供应商商品价格作业中一个供应商对应一个品号可以设置多少个价格?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -360,6 +389,7 @@
       "source": "易助B级题库",
       "no": 31,
       "question": "如果备份账套的密码遗忘，如何解决？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -372,6 +402,7 @@
       "source": "易助B级题库",
       "no": 32,
       "question": "列出业务人员为“008”的订单主表资料，并以客户编号做递增排序的SQL语句是?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -384,6 +415,7 @@
       "source": "易助B级题库",
       "no": 33,
       "question": "若客户新增个案程式EX:COPSAR01 [客户地址打印],必须先至何处创建?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -396,6 +428,7 @@
       "source": "易助B级题库",
       "no": 34,
       "question": "在【客户信息】作业中的业务信息画面，以下哪个字段是只读的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -408,6 +441,7 @@
       "source": "易助B级题库",
       "no": 35,
       "question": "只知道客户名称其中一个字为'国',可利用客户基本信息之高级查询使用相似差的其客户信息，以下何种查询指令可得最多符合信息？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -420,6 +454,7 @@
       "source": "易助B级题库",
       "no": 36,
       "question": "如何查询客户公司所购买系统及模块点数？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -432,6 +467,7 @@
       "source": "易助B级题库",
       "no": 37,
       "question": "关于商品信息以下描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -443,7 +479,8 @@
       "id": "exam-b-38",
       "source": "易助B级题库",
       "no": 38,
-      "question": "关于结算方式中的3种科目来源描述错误的是？",
+      "question": "关于结算方式中的3种科目来源描述正确的是？",
+      "questionRaw": "关于结算方式中的3种科目来源描述错误的是？",
       "questionPositive": "关于结算方式中的3种科目来源描述正确的是？",
       "negative": true,
       "answer": [
@@ -458,6 +495,7 @@
       "source": "易助B级题库",
       "no": 39,
       "question": "以下新增个案程序命名规则正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -470,6 +508,7 @@
       "source": "易助B级题库",
       "no": 40,
       "question": "设计自定义字段的呈现方式有哪几种？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -482,6 +521,7 @@
       "source": "易助B级题库",
       "no": 41,
       "question": "单据打印格式，其中设置格式内容，添加类型能选到公司名称的格式内容是哪个？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -494,6 +534,7 @@
       "source": "易助B级题库",
       "no": 42,
       "question": "自定义数字字段有哪些类型？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -506,6 +547,7 @@
       "source": "易助B级题库",
       "no": 43,
       "question": "要把公司名称设置为每页只显示一次，那设置单元格行属性为哪个值？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -518,6 +560,7 @@
       "source": "易助B级题库",
       "no": 44,
       "question": "如果想设置一页中打印多个表格，可以通过设置那个内容实现？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -530,6 +573,7 @@
       "source": "易助B级题库",
       "no": 45,
       "question": "做自定义报表显示委外单明细表，其中开放了委外单日期条件进行筛选，以下输入日期格式正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -542,6 +586,7 @@
       "source": "易助B级题库",
       "no": 46,
       "question": "如果启用多级审批，并且审批方式为汇签，那么什么情况会给终审人发消息？ 送审人送审时，由送审人给终审人发消息",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -554,6 +599,7 @@
       "source": "易助B级题库",
       "no": 47,
       "question": "启用多级审批之后，谁会给通知人发消息？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -566,6 +612,7 @@
       "source": "易助B级题库",
       "no": 48,
       "question": "单据查看帮助文档的快捷键是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -578,6 +625,7 @@
       "source": "易助B级题库",
       "no": 49,
       "question": "以下那个功能不能设置过滤条件？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -590,6 +638,7 @@
       "source": "易助B级题库",
       "no": 50,
       "question": "凭证打印控件中，报表设置不具备的功能是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -602,6 +651,7 @@
       "source": "易助B级题库",
       "no": 51,
       "question": "启用多级审批并设置数据日志的单据，每一级审批操作会不会都记录在数据日志？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -614,6 +664,7 @@
       "source": "易助B级题库",
       "no": 52,
       "question": "下列关于检验管理描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -626,6 +677,7 @@
       "source": "易助B级题库",
       "no": 53,
       "question": "没有取单按钮的作业是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -638,6 +690,7 @@
       "source": "易助B级题库",
       "no": 54,
       "question": "以下关于库存检验单描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -650,6 +703,7 @@
       "source": "易助B级题库",
       "no": 55,
       "question": "做了检验管理，其中委外退货单取委外检验单，描述是否正确？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -662,6 +716,7 @@
       "source": "易助B级题库",
       "no": 56,
       "question": "如果A商品价格为含税100元，客户为应交税金，税率17%，则购买一个A商品时，订单金额和订单税额是多少？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -674,6 +729,7 @@
       "source": "易助B级题库",
       "no": 57,
       "question": "重新赋予盘点数量的正确执行时机在？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -686,6 +742,7 @@
       "source": "易助B级题库",
       "no": 58,
       "question": "组合单单头和单身的影响成本码是什么？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -698,6 +755,7 @@
       "source": "易助B级题库",
       "no": 59,
       "question": "拆解单单头和单身的影响成本码是什么？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -710,6 +768,7 @@
       "source": "易助B级题库",
       "no": 60,
       "question": "如果采购已经进货，但是查看采购单的已交量时发现数据错误与进货数量不一致，如何处理？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -722,6 +781,7 @@
       "source": "易助B级题库",
       "no": 61,
       "question": "采购单中已经有已交量了，那系统中还能否对这张采购单做采购变更单？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -734,6 +794,7 @@
       "source": "易助B级题库",
       "no": 62,
       "question": "有关销货单现销的说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -746,6 +807,7 @@
       "source": "易助B级题库",
       "no": 63,
       "question": "有关商品拆解单，说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -758,6 +820,7 @@
       "source": "易助B级题库",
       "no": 64,
       "question": "系统是如何计算报价单的有效日期的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -770,6 +833,7 @@
       "source": "易助B级题库",
       "no": 65,
       "question": "下列关于报价单的说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -782,6 +846,7 @@
       "source": "易助B级题库",
       "no": 66,
       "question": "下列关于选配的说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -794,6 +859,7 @@
       "source": "易助B级题库",
       "no": 67,
       "question": "业务应收期初上线时录入客户的应收账款余额是用下面哪支作业？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -806,6 +872,7 @@
       "source": "易助B级题库",
       "no": 68,
       "question": "做报价向导，一无品号商品C包含a和b两种材料，a是采购件取标准进价45，b取标准成本，标准材料10，标准人工11，标准制费12，计算之前输入商品利润率15%，则生成到报价单上的单价是下面哪一个？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -818,6 +885,7 @@
       "source": "易助B级题库",
       "no": 69,
       "question": "本公司委托客户A做销售品号001，数量100个，10天后做委托结算单，A与本公司结算数量95，剩余的5个协定退货，此时做销退单，可销退数量是多少？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -830,6 +898,7 @@
       "source": "易助B级题库",
       "no": 70,
       "question": "委托结算单按清单结算，假如客户A在上线时委托代销开账数量100，之后委托代销销货50，此时做委托结算单结算数量最多是多少？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -842,6 +911,7 @@
       "source": "易助B级题库",
       "no": 71,
       "question": "哪部分数据是物料需求不会考虑的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -854,6 +924,7 @@
       "source": "易助B级题库",
       "no": 72,
       "question": "如果我们想要查看某个客户还有多少订单没有送货的，应该查看哪个报表？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -866,6 +937,7 @@
       "source": "易助B级题库",
       "no": 73,
       "question": "客户的应收账款不能由以下何种单据中查询得到？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -878,6 +950,7 @@
       "source": "易助B级题库",
       "no": 74,
       "question": "订单的采买状况中可以查到几种单据？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -890,6 +963,7 @@
       "source": "易助B级题库",
       "no": 75,
       "question": "通过哪些报表可以查看一张销货单的已开票数量和已收金额？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -902,6 +976,7 @@
       "source": "易助B级题库",
       "no": 76,
       "question": "品号A采用先进先出成本计价方式，上月结存数量2，成本20，本月做一张进货单，数量5，单价7，一张销货单，销货3，一张销退单，数量2，做完成本计价之后，销退单的销退成本是多少？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -914,6 +989,7 @@
       "source": "易助B级题库",
       "no": 77,
       "question": "销货单勾选‘现销’，在系统中会生成哪个单据？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -940,6 +1016,7 @@
       "source": "易助B级题库",
       "no": 79,
       "question": "客户有一笔订单，订购品号A数量10，已做销货单交货数量8，然后做采购底稿补货，选择未交量公式，需求量是多少？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -952,6 +1029,7 @@
       "source": "易助B级题库",
       "no": 80,
       "question": "订单需求量为100，可用量为-20，做采购底稿建议采购量为多少？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -978,6 +1056,7 @@
       "source": "易助B级题库",
       "no": 82,
       "question": "采购单单身的前置单据可以为几种？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -990,6 +1069,7 @@
       "source": "易助B级题库",
       "no": 83,
       "question": "以下基本工资项目，可以修改删除的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1001,7 +1081,8 @@
       "id": "exam-b-84",
       "source": "易助B级题库",
       "no": 84,
-      "question": "以下关于计薪年月说法错误的是？",
+      "question": "以下关于计薪年月说法正确的是？",
+      "questionRaw": "以下关于计薪年月说法错误的是？",
       "questionPositive": "以下关于计薪年月说法正确的是？",
       "negative": true,
       "answer": [
@@ -1016,6 +1097,7 @@
       "source": "易助B级题库",
       "no": 85,
       "question": "请问请假单中的请假类型是在哪里设置的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1027,7 +1109,8 @@
       "id": "exam-b-86",
       "source": "易助B级题库",
       "no": 86,
-      "question": "以下关于考勤说法错误的是？",
+      "question": "以下关于考勤说法正确的是？",
+      "questionRaw": "以下关于考勤说法错误的是？",
       "questionPositive": "以下关于考勤说法正确的是？",
       "negative": true,
       "answer": [
@@ -1041,7 +1124,8 @@
       "id": "exam-b-87",
       "source": "易助B级题库",
       "no": 87,
-      "question": "以下关于绩效考核说法错误的是？",
+      "question": "以下关于绩效考核说法正确的是？",
+      "questionRaw": "以下关于绩效考核说法错误的是？",
       "questionPositive": "以下关于绩效考核说法正确的是？",
       "negative": true,
       "answer": [
@@ -1056,6 +1140,7 @@
       "source": "易助B级题库",
       "no": 88,
       "question": "以下哪项功能室物品管理不具备的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1068,6 +1153,7 @@
       "source": "易助B级题库",
       "no": 89,
       "question": "以下哪个功能不是工资计算具备的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1080,6 +1166,7 @@
       "source": "易助B级题库",
       "no": 90,
       "question": "在单据设置中，以下哪个系统模块单据的审核方式为串签，且不可修改",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1092,6 +1179,7 @@
       "source": "易助B级题库",
       "no": 91,
       "question": "以下哪个功能不是发文申请单具备的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1103,7 +1191,8 @@
       "id": "exam-b-92",
       "source": "易助B级题库",
       "no": 92,
-      "question": "以下关于差旅费报销单的说法错误的是？",
+      "question": "以下关于差旅费报销单的说法正确的是？",
+      "questionRaw": "以下关于差旅费报销单的说法错误的是？",
       "questionPositive": "以下关于差旅费报销单的说法正确的是？",
       "negative": true,
       "answer": [
@@ -1118,6 +1207,7 @@
       "source": "易助B级题库",
       "no": 93,
       "question": "以下哪支作业不可按照商品分类查询",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1130,6 +1220,7 @@
       "source": "易助B级题库",
       "no": 94,
       "question": "自定义文字的数量和长度分别是多少？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1142,6 +1233,7 @@
       "source": "易助B级题库",
       "no": 95,
       "question": "订单进行导入操作时，以下哪种说法时正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1154,6 +1246,7 @@
       "source": "易助B级题库",
       "no": 96,
       "question": "循环盘点码是在哪个作业进行维护？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1166,6 +1259,7 @@
       "source": "易助B级题库",
       "no": 97,
       "question": "采购底稿取订单，需求来源选择未交量，未交量的逻辑是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1178,6 +1272,7 @@
       "source": "易助B级题库",
       "no": 98,
       "question": "以下对于erp启用现金流量表说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1189,7 +1284,8 @@
       "id": "exam-b-99",
       "source": "易助B级题库",
       "no": 99,
-      "question": "以下关于易助8.2版本中核价单描述错误的是？",
+      "question": "以下关于易助8.2版本中核价单描述正确的是？",
+      "questionRaw": "以下关于易助8.2版本中核价单描述错误的是？",
       "questionPositive": "以下关于易助8.2版本中核价单描述正确的是？",
       "negative": true,
       "answer": [
@@ -1204,6 +1300,7 @@
       "source": "易助B级题库",
       "no": 100,
       "question": "商品查询中心不可以看到以下哪个信息？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1215,7 +1312,8 @@
       "id": "exam-b-101",
       "source": "易助B级题库",
       "no": 101,
-      "question": "对于ERP客户端的连接管理以下说法错误的是？",
+      "question": "对于ERP客户端的连接管理以下说法正确的是？",
+      "questionRaw": "对于ERP客户端的连接管理以下说法错误的是？",
       "questionPositive": "对于ERP客户端的连接管理以下说法正确的是？",
       "negative": true,
       "answer": [
@@ -1229,7 +1327,8 @@
       "id": "exam-b-102",
       "source": "易助B级题库",
       "no": 102,
-      "question": "关于出入库流水账以下说法错误的是？",
+      "question": "关于出入库流水账以下说法正确的是？",
+      "questionRaw": "关于出入库流水账以下说法错误的是？",
       "questionPositive": "关于出入库流水账以下说法正确的是？",
       "negative": true,
       "answer": [
@@ -1244,6 +1343,7 @@
       "source": "易助B级题库",
       "no": 103,
       "question": "产品比对入库的来源单据是什么？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1255,7 +1355,8 @@
       "id": "exam-b-104",
       "source": "易助B级题库",
       "no": 104,
-      "question": "以下对易助条码【收料】作业说法错误的是？",
+      "question": "以下对易助条码【收料】作业说法正确的是？",
+      "questionRaw": "以下对易助条码【收料】作业说法错误的是？",
       "questionPositive": "以下对易助条码【收料】作业说法正确的是？",
       "negative": true,
       "answer": [
@@ -1270,6 +1371,7 @@
       "source": "易助B级题库",
       "no": 105,
       "question": "以下对易助条码【免检入库】作业说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1282,6 +1384,7 @@
       "source": "易助B级题库",
       "no": 106,
       "question": "对于需检验的品号进行进货，以下条码流程正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1294,6 +1397,7 @@
       "source": "易助B级题库",
       "no": 107,
       "question": "对于易助条码【采购比对进货】说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1306,6 +1410,7 @@
       "source": "易助B级题库",
       "no": 108,
       "question": "以下对于易助条码【无源进货】说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1318,6 +1423,7 @@
       "source": "易助B级题库",
       "no": 109,
       "question": "以下对于易助条码【比对生产检验】说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1330,6 +1436,7 @@
       "source": "易助B级题库",
       "no": 110,
       "question": "对于免检的委外产品，以下条码流程正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1342,6 +1449,7 @@
       "source": "易助B级题库",
       "no": 111,
       "question": "以下对于易助条码【委外检验】的说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1353,7 +1461,8 @@
       "id": "exam-b-112",
       "source": "易助B级题库",
       "no": 112,
-      "question": "以下关于易助条码库存查询说法错误的是？",
+      "question": "以下关于易助条码库存查询说法正确的是？",
+      "questionRaw": "以下关于易助条码库存查询说法错误的是？",
       "questionPositive": "以下关于易助条码库存查询说法正确的是？",
       "negative": true,
       "answer": [
@@ -1367,7 +1476,8 @@
       "id": "exam-b-113",
       "source": "易助B级题库",
       "no": 113,
-      "question": "以下关于易助条码报工说法错误的是？",
+      "question": "以下关于易助条码报工说法正确的是？",
+      "questionRaw": "以下关于易助条码报工说法错误的是？",
       "questionPositive": "以下关于易助条码报工说法正确的是？",
       "negative": true,
       "answer": [
@@ -1381,7 +1491,8 @@
       "id": "exam-b-114",
       "source": "易助B级题库",
       "no": 114,
-      "question": "关于易助条码PDA用户登陆说法错误的是？",
+      "question": "关于易助条码PDA用户登陆说法正确的是？",
+      "questionRaw": "关于易助条码PDA用户登陆说法错误的是？",
       "questionPositive": "关于易助条码PDA用户登陆说法正确的是？",
       "negative": true,
       "answer": [
@@ -1396,6 +1507,7 @@
       "source": "易助B级题库",
       "no": 115,
       "question": "移转明细表中能够查到哪些类别的单据?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1410,6 +1522,7 @@
       "source": "易助B级题库",
       "no": 116,
       "question": "以下关于【人员信息】作业描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1425,6 +1538,7 @@
       "source": "易助B级题库",
       "no": 117,
       "question": "以下关于【工资计算】说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1439,6 +1553,7 @@
       "source": "易助B级题库",
       "no": 118,
       "question": "关于【银行代发】信息描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1454,6 +1569,7 @@
       "source": "易助B级题库",
       "no": 119,
       "question": "要使用银行代发功能必须要设置哪些信息，在哪只作业中设置?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1468,6 +1584,7 @@
       "source": "易助B级题库",
       "no": 120,
       "question": "之前工资计算已经计算好了，现在要修改某些员工的同一个项目但金额不一样，可以用工资计算的哪些按钮来比较快速方便修改项目值?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1481,6 +1598,7 @@
       "source": "易助B级题库",
       "no": 121,
       "question": "以下作业有新增功能的程序是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1494,6 +1612,7 @@
       "source": "易助B级题库",
       "no": 122,
       "question": "以下哪些信息属于人员信息的属性？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1507,6 +1626,7 @@
       "source": "易助B级题库",
       "no": 123,
       "question": "在录入【人员信息】作业中哪些字段是必填字段?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1520,6 +1640,7 @@
       "source": "易助B级题库",
       "no": 124,
       "question": "汇总工资类别参数设置可以设置哪些项？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1533,6 +1654,7 @@
       "source": "易助B级题库",
       "no": 125,
       "question": "以下关于【日记账】与【日报表】下面哪项说法是正确的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1546,6 +1668,7 @@
       "source": "易助B级题库",
       "no": 126,
       "question": "经济业务的发生会引起资产和收入增减变动的情况有",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1559,6 +1682,7 @@
       "source": "易助B级题库",
       "no": 127,
       "question": "会计科目对应的现金流量表项目可在以下哪里设置?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1573,6 +1697,7 @@
       "source": "易助B级题库",
       "no": 128,
       "question": "在借贷记账法下，账户的借方反映：",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1587,6 +1712,7 @@
       "source": "易助B级题库",
       "no": 129,
       "question": "将工资系统中满足日期区间的工资发放金额按工资分摊条件抛转凭证，需要做哪些操作?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1601,6 +1727,7 @@
       "source": "易助B级题库",
       "no": 130,
       "question": "以下哪些单据可设置是否抛转凭证?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1614,6 +1741,7 @@
       "source": "易助B级题库",
       "no": 131,
       "question": "某笔会计凭证要会生成到现金流量表数据中，至少需满足以下哪些条件?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1629,6 +1757,7 @@
       "source": "易助B级题库",
       "no": 132,
       "question": "关于常用凭证，下列描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1643,6 +1772,7 @@
       "source": "易助B级题库",
       "no": 133,
       "question": "以下哪些是会计凭证打印格式系统提供的凭证格式类别",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1656,6 +1786,7 @@
       "source": "易助B级题库",
       "no": 134,
       "question": "赤字控制中选择资金及往来科目做控制，以下科目在做会计凭证时是否会进行判断出现赤字?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1670,6 +1801,7 @@
       "source": "易助B级题库",
       "no": 135,
       "question": "以下关于成本类报表说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1685,6 +1817,7 @@
       "source": "易助B级题库",
       "no": 136,
       "question": "以下关于存货报表表述正确的时？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1700,6 +1833,7 @@
       "source": "易助B级题库",
       "no": 137,
       "question": "易助账套管理工具中的口令是指",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1713,6 +1847,7 @@
       "source": "易助B级题库",
       "no": 138,
       "question": "易助快捷列可以启动哪些程序",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1727,6 +1862,7 @@
       "source": "易助B级题库",
       "no": 139,
       "question": "以下哪些操作是能在商品信息完成的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1740,6 +1876,7 @@
       "source": "易助B级题库",
       "no": 140,
       "question": "以下关于'循环盘点码'表述正确的是?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1754,6 +1891,7 @@
       "source": "易助B级题库",
       "no": 141,
       "question": "易助系统的品号主要来源有哪些？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1768,6 +1906,7 @@
       "source": "易助B级题库",
       "no": 142,
       "question": "易助系统常见的控制模式有以下哪几种类型？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1783,6 +1922,7 @@
       "source": "易助B级题库",
       "no": 143,
       "question": "关于商品分类以下描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1797,6 +1937,7 @@
       "source": "易助B级题库",
       "no": 144,
       "question": "自定义报表中能够设置的字段类型有哪些？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1810,6 +1951,7 @@
       "source": "易助B级题库",
       "no": 145,
       "question": "关于【个人消息中心】作业以下描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1823,6 +1965,7 @@
       "source": "易助B级题库",
       "no": 146,
       "question": "设计自定义字段选择日期框，可以设置哪些默认值",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1836,6 +1979,7 @@
       "source": "易助B级题库",
       "no": 147,
       "question": "设计自定义字段用户自定义公式显示哪些表单页签?",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1850,6 +1994,7 @@
       "source": "易助B级题库",
       "no": 148,
       "question": "以下关于系统中F2开窗快捷键描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1865,6 +2010,7 @@
       "source": "易助B级题库",
       "no": 149,
       "question": "下列关于单据凭证打印格式设计描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1878,6 +2024,7 @@
       "source": "易助B级题库",
       "no": 150,
       "question": "关于【维护程序作业名称】作业描述正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1892,6 +2039,7 @@
       "source": "易助B级题库",
       "no": 151,
       "question": "自定义字段设计界面有哪些表单？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1906,6 +2054,7 @@
       "source": "易助B级题库",
       "no": 152,
       "question": "可手动新增不取单的作业是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1919,6 +2068,7 @@
       "source": "易助B级题库",
       "no": 153,
       "question": "检验模块中的报表可查询哪些异常信息？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1933,6 +2083,7 @@
       "source": "易助B级题库",
       "no": 154,
       "question": "以下哪些单据有报废量字段？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1947,6 +2098,7 @@
       "source": "易助B级题库",
       "no": 155,
       "question": "调整单单据性质可能有哪些？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1961,6 +2113,7 @@
       "source": "易助B级题库",
       "no": 156,
       "question": "下列单据中哪几项是可以在单据中设置成直接开票的？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1974,6 +2127,7 @@
       "source": "易助B级题库",
       "no": 157,
       "question": "红字委托结算单可取以下何种单据？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -1987,6 +2141,7 @@
       "source": "易助B级题库",
       "no": 158,
       "question": "新做了一张订单，但是在运行‘物料需求计算’的时候，选择订单生产采购联动公式时，却不能够取到这张订单，可能的原因有哪些？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2001,6 +2156,7 @@
       "source": "易助B级题库",
       "no": 159,
       "question": "系统中会增加客户已用信用额度的有哪些单据？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2015,6 +2171,7 @@
       "source": "易助B级题库",
       "no": 160,
       "question": "订单树状信息查询可以按下列哪些条件筛选单据？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2029,6 +2186,7 @@
       "source": "易助B级题库",
       "no": 161,
       "question": "下列哪些单据可以直接生成发票信息",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2043,6 +2201,7 @@
       "source": "易助B级题库",
       "no": 162,
       "question": "在以下哪种单据里面可以查询单据的预估利润",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2057,6 +2216,7 @@
       "source": "易助B级题库",
       "no": 163,
       "question": "销货单的应收账款按钮可以查到以下哪些信息？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2070,6 +2230,7 @@
       "source": "易助B级题库",
       "no": 164,
       "question": "有关订单选配的说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2082,7 +2243,8 @@
       "id": "exam-b-165",
       "source": "易助B级题库",
       "no": 165,
-      "question": "有关报价单的说法错误的是？",
+      "question": "有关报价单的说法正确的是？",
+      "questionRaw": "有关报价单的说法错误的是？",
       "questionPositive": "有关报价单的说法正确的是？",
       "negative": true,
       "answer": [
@@ -2096,6 +2258,7 @@
       "source": "易助B级题库",
       "no": 166,
       "question": "关于订金核销明细表的说法，下列何者正确？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2109,6 +2272,7 @@
       "source": "易助B级题库",
       "no": 167,
       "question": "人事管理下细分为以下哪几个功能模块？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2124,6 +2288,7 @@
       "source": "易助B级题库",
       "no": 168,
       "question": "在基本工资项目录入中，进位方式包含以下哪几种？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2139,6 +2304,7 @@
       "source": "易助B级题库",
       "no": 169,
       "question": "关于工资管理的结账反结账功能，以下说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2153,6 +2319,7 @@
       "source": "易助B级题库",
       "no": 170,
       "question": "关于考核任务，以下哪种说法正确",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2166,6 +2333,7 @@
       "source": "易助B级题库",
       "no": 171,
       "question": "借款单的已核销金额由以下哪些单据回写？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2179,6 +2347,7 @@
       "source": "易助B级题库",
       "no": 172,
       "question": "以下哪些单据可进行加签金额管控？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2193,6 +2362,7 @@
       "source": "易助B级题库",
       "no": 173,
       "question": "关于工资计算，以下说法正确的是？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [
@@ -2208,6 +2378,7 @@
       "source": "易助B级题库",
       "no": 174,
       "question": "工资项目固定包括以下哪些？",
+      "questionRaw": null,
       "questionPositive": null,
       "negative": false,
       "answer": [

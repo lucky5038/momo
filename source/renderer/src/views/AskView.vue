@@ -222,7 +222,7 @@ function reset() {
           <div v-for="(e, i) in res.entries" :key="i" class="card">
             <p v-if="!e.negative && useBig(e)" class="kbAns">{{ e.answer.map(stripPrefix).join('、') }}</p>
             <template v-else>
-              <p v-if="e.questionPositive" class="kbQ">{{ e.questionPositive }}</p>
+              <p v-if="e.negative" class="kbQ">{{ e.question }}</p>
               <ul class="kansBig">
                 <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
               </ul>
