@@ -8,7 +8,16 @@ if (!inFile || !outFile) {
   process.exit(1)
 }
 
-const raw = fs.readFileSync(inFile, 'utf8').replace(/\r/g, '')
+function decodeEntities(s) {
+  return String(s)
+    .replace(/&quot;|&#34;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+}
+const raw = decodeEntities(fs.readFileSync(inFile, 'utf8')).replace(/\r/g, '')
 const paras = raw
   .split('\n')
   .map((l) => l.replace(/\s+$/, '').trim())

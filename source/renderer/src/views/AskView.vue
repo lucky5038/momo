@@ -210,9 +210,7 @@ function reset() {
 
       <div v-if="res" class="result">
         <p class="meta">
-          <span v-if="res.kind === 'kb'">知识库 · 收录的资料，不是实时查库</span>
-          <span v-else-if="res.intent !== 'unknown'">只读检查 · 用时 {{ (res.elapsedMs ?? 0) >= 1000 ? ((res.elapsedMs ?? 0) / 1000).toFixed(1) + ' 秒' : (res.elapsedMs ?? 0) + ' 毫秒' }} · 没动你任何数据</span>
-          <span v-else>只读检查</span>
+          <span v-if="res.kind !== 'kb' && res.intent !== 'unknown'">只读检查 · 用时 {{ (res.elapsedMs ?? 0) >= 1000 ? ((res.elapsedMs ?? 0) / 1000).toFixed(1) + ' 秒' : (res.elapsedMs ?? 0) + ' 毫秒' }}</span>
           <button class="again" @click="reset">再问一个</button>
         </p>
 

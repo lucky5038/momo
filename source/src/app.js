@@ -2153,7 +2153,8 @@ function collectKbFiles(dir, kind, out) {
 }
 
 function loadKb() {
-  if (kbCache) return kbCache;
+  // 5 秒内复用缓存；超时重扫，这样往 kb/ 里丢文件不用重启
+  if (kbCache && Date.now() - kbCache.at < 5000) return kbCache;
   const files = [];
   KB_DIRS.forEach(function (dir) {
     const exam = path.join(dir, 'exam');
@@ -2201,9 +2202,10 @@ function kbScore(a, b) {
     if (B.has(g)) hit += 1;
   });
   // 问句里的关键词有多大比例出现在资料里（coverage）+ 双向重叠（dice）
+  // 覆盖不足 60% 或命中的词组少于 3 个，一律当没查到，宁可不答也别乱答
   const coverage = hit / A.size;
   const dice = (2 * hit) / (A.size + B.size);
-  if (coverage < 0.4) return 0;
+  if (coverage < 0.5 || hit < 3) return 0;
   return 0.65 * coverage + 0.35 * dice;
 }
 
@@ -2215,14 +2217,17 @@ function askKb(q, limit) {
       return { doc: d, score: kbScore(q, d.question) };
     })
     .filter(function (x) {
-      return x.score >= 0.3;
+      return x.score >= 0.42;
     })
     .sort(function (a, b) {
       return b.score - a.score;
     });
+  // 只保留和最匹配那条差距不大的（避免拉一堆不相关的进来）
+  const best = scored.length ? scored[0].score : 0;
   const out = [];
   const used = new Set();
   for (const s of scored) {
+    if (s.score < best * 0.75) break;
     const key = s.doc.question.slice(0, 30);
     if (used.has(key)) continue;
     used.add(key);
