@@ -138,6 +138,27 @@ async function onCopyStart() {
   }
 }
 
+async function onOpenFolder(dir: string) {
+  try {
+    await api.installOpenFolder(dir)
+  } catch (e) {
+    setStatus(errorMessage(e), 'err')
+  }
+}
+
+async function onLaunchTpaAt(dir: string) {
+  if (busy.value) return
+  busy.value = 'wizard'
+  try {
+    await api.installLaunchTpa('main', dir)
+    setStatus('已启动 ' + dir + ' 里的易助', 'ok')
+  } catch (e) {
+    setStatus(errorMessage(e), 'err')
+  } finally {
+    busy.value = ''
+  }
+}
+
 async function onCopyCancel() {
   try {
     await api.installCopyCancel()
@@ -295,7 +316,20 @@ onUnmounted(() => {
       <div class="acts">
         <button class="btn" :disabled="copy?.running" @click="onCopyStart">开始复制</button>
         <button v-if="copy?.running" class="btn ghost" @click="onCopyCancel">取消</button>
-        <button class="btn ghost" :disabled="!tpaInstalled || !!busy" @click="onLaunchWizard">打开联机向导</button>
+      </div>
+      <div v-if="copy?.done && copy?.ok" class="result">
+        <p class="where">
+          客户端的易助在这里：<code>{{ copy.to }}</code>
+          <span class="dim" v-if="copy.stats">（{{ copy.stats.files }} 个文件 · {{ (copy.stats.bytes / 1048576).toFixed(0) }} MB）</span>
+        </p>
+        <p class="howto">
+          以后就用这个目录里的 <code>TpaMain.exe</code> 启动；<strong>给别的机器装，把这个目录再拷一次就行</strong>
+          （同样是拷过去 + 改服务器地址，或者等「导出客户端包」做好后用 U 盘带）。
+        </p>
+        <div class="acts">
+          <button class="btn ghost" @click="onOpenFolder(copy.to)">打开这个目录</button>
+          <button class="btn ghost" :disabled="!!busy" @click="onLaunchTpaAt(copy.to)">用这个目录启动易助</button>
+        </div>
       </div>
       <p v-if="copy?.summary" class="hint dim">{{ copy.summary }}</p>
       <pre v-if="copy?.log?.length" class="log">{{ copy.log.slice(-6).join('\n') }}</pre>
@@ -495,6 +529,30 @@ code {
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.result {
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: rgba(28, 27, 25, 0.02);
+}
+.result .where {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--ink-1);
+}
+.result .howto {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+.result code {
+  padding: 1px 5px;
+  font-size: 12px;
+  background: rgba(28, 27, 25, 0.06);
+  border-radius: 4px;
 }
 .check {
   display: flex;

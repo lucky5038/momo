@@ -180,6 +180,7 @@ export const api = {
   installCopyStart: (from: string, to: string, opts?: { server?: string; db?: string; port?: string }) =>
     post<{ ok: boolean; from: string; to: string }>('/api/install/copy-start', { from, to, ...opts }),
   installCopyStatus: () => request<InstallCopyStatus>('/api/install/copy-status'),
+  installOpenFolder: (dir: string) => post<{ ok: boolean; dir: string }>('/api/install/open-folder', { dir }),
   installCopyCancel: () => post<{ ok: boolean }>('/api/install/copy-cancel', {}),
 }
 
@@ -193,6 +194,7 @@ export interface InstallCopyStatus {
   elapsedMs: number
   log: string[]
   summary: string
+  stats?: { files: number; bytes: number } | null
 }
 
 export interface InstallSqlService {

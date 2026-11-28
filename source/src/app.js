@@ -2654,6 +2654,7 @@ function copyStatusPayload() {
     from: copyJob.from,
     to: copyJob.to,
     elapsedMs: Date.now() - copyJob.startedAt,
+    stats: copyJob.stats || null,
     log: copyJob.log.slice(-40),
     summary: copyJob.summary || ''
   };
@@ -2744,6 +2745,9 @@ exit $LASTEXITCODE
       copyJob.code = code;
       // robocopy: 0-7 都是成功（1=复制了文件，2=有多余文件，3=两者）
       copyJob.ok = code !== null && code < 8;
+      if (copyJob.ok) {
+        copyJob.stats = dirStats(copyJob.to);
+      }
       if (copyJob.ok && copyJob.server) {
         try {
           copyJob.patched = patchClientConfig(copyJob.to, copyJob.server, copyJob.db, copyJob.port);
@@ -2842,6 +2846,53 @@ function patchClientConfig(dir, server, db, port) {
   return done;
 }
 
+/** 统计目录里有多少文件、多大（给复制结果用） */
+function dirStats(dir) {
+  let files = 0;
+  let bytes = 0;
+  const walk = (d) => {
+    let items = [];
+    try {
+      items = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const it of items) {
+      const p = path.join(d, it.name);
+      if (it.isDirectory()) walk(p);
+      else {
+        files += 1;
+        try {
+          bytes += fs.statSync(p).size;
+        } catch {
+          /* 读不到大小就算了 */
+        }
+      }
+    }
+  };
+  walk(dir);
+  return { files, bytes };
+}
+
+/** 打开一个目录（资源管理器） */
+async function handleOpenFolder(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    const dir = String(body.dir || '').trim();
+    if (!dir || !fs.existsSync(dir)) return sendJSON(res, 400, { error: '目录不存在：' + dir });
+    const script = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Start-Process -FilePath 'explorer.exe' -ArgumentList ${psQuote(dir)} -ErrorAction Stop
+'ok'
+`;
+    const r = await runPS(script, 30000);
+    if (!r.ok) return sendJSON(res, 500, { error: '打开失败：' + (r.stderr || r.error) });
+    sendJSON(res, 200, { ok: true, dir });
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
 const router = {
   '/api/install/status': handleInstallStatus,
   '/api/install/mount': handleInstallMount,
@@ -2851,6 +2902,7 @@ const router = {
   '/api/install/copy-status': handleInstallCopyStatus,
   '/api/install/copy-cancel': handleInstallCopyCancel,
   '/api/install/launch-tpa': handleInstallLaunchTpa,
+  '/api/install/open-folder': handleOpenFolder,
   '/api/meta': handleMeta,
   '/api/cleaning/inspect': handleCleaningInspect,
   '/api/cleaning/templates': handleCleaningTemplates,
