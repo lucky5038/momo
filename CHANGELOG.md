@@ -2,6 +2,12 @@
 
 ## 版本演进（最新在前）
 
+### v2.19.1（2026-11-29）
+- 快速复制加了「客户机模式」：只有服务端才装数据库，客户机不装库，所以拷完必须把「连哪台服务器的库」写进去
+  - 勾选后填服务器地址 + 数据库名（默认 `TPASYS`），复制完成自动改写 `connect.xml` 的 `Server`/`Database` 与 `APPConnect.xml` 的 `IP`，日志里能看到改了哪几处
+  - 实测 `D:\TPA` → `D:\TPA_CLIENT`（server=192.168.5.4）：`Server="192.168.5.4"`、`Database="TPASYS"`、`APPConnect IP="192.168.5.4" Port="9191"`，`SQL2008` 已排除
+  - 账号密码不写进文件（易助是加密存 CDATA），复制完点「打开联机向导」填一次即可
+- 03 卡片文案改成「只有服务端才装数据库，客户机不装库」，并把服务器地址/数据库名两个输入框做成勾选客户机后出现
 ### v2.19.0（2026-11-29）
 - 安装页新增「快速复制」：服务器那台装好打好补丁后，把它的 TPA 目录整个拷到客户机即完成安装，**不用再装、不用再打补丁**（现场最常用的做法）
   - 后端 `/api/install/copy-start|copy-status|copy-cancel`，robocopy `/E /COPY:DAT /DCOPY:T /R:0`，排除 `user / log / Temp / update / SQL2008 / $RECYCLE.BIN` 与 `*.mdf *.ldf *.ndf *.bak`（服务器上这些库文件本来就被占用，客户机也不需要）

@@ -2664,6 +2664,10 @@ async function handleInstallCopyStart(req, res) {
     const body = JSON.parse((await readBody(req)) || '{}');
     const from = String(body.from || '').trim();
     const to = String(body.to || 'D:\\TPA').trim();
+    // 客户机模式：拷过来后把数据库指向服务器，本机不装库
+    const server = String(body.server || '').trim();
+    const db = String(body.db || 'TPASYS').trim();
+    const port = String(body.port || '').trim();
     if (!from) return sendJSON(res, 400, { error: '请填写源目录（服务器上已打补丁的 TPA 目录）' });
     if (!fs.existsSync(from)) return sendJSON(res, 400, { error: '源目录不存在：' + from });
     if (!fs.existsSync(path.join(from, 'TpaMain.exe'))) {
@@ -2699,7 +2703,20 @@ async function handleInstallCopyStart(req, res) {
 ${psLine}
 exit $LASTEXITCODE
 `;
-    copyJob = { running: true, done: false, code: null, from, to, startedAt: Date.now(), log: [], summary: '', child: null };
+    copyJob = {
+      running: true,
+      done: false,
+      code: null,
+      from,
+      to,
+      server,
+      db,
+      port,
+      startedAt: Date.now(),
+      log: [],
+      summary: '',
+      child: null
+    };
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     const child = spawn(
       'powershell',
@@ -2727,10 +2744,19 @@ exit $LASTEXITCODE
       copyJob.code = code;
       // robocopy: 0-7 都是成功（1=复制了文件，2=有多余文件，3=两者）
       copyJob.ok = code !== null && code < 8;
-      copyJob.summary =
-        copyJob.ok
-          ? '复制完成，目标目录可以直接用（已经是打过补丁的版本）'
-          : '复制结束但返回码 ' + code + '，看下面日志';
+      if (copyJob.ok && copyJob.server) {
+        try {
+          copyJob.patched = patchClientConfig(copyJob.to, copyJob.server, copyJob.db, copyJob.port);
+          copyJob.patched.forEach(push);
+        } catch (e) {
+          push('改写客户端配置失败：' + e.message);
+        }
+      }
+      copyJob.summary = copyJob.ok
+        ? copyJob.server
+          ? '复制完成，已指向服务器 ' + copyJob.server + '：打开易助联机向导，填数据库账号密码点「联机测试」'
+          : '复制完成，目标目录可以直接用（已经是打过补丁的版本）'
+        : '复制结束但返回码 ' + code + '，看下面日志';
       push('退出码 ' + code);
     });
     sendJSON(res, 200, { ok: true, from, to, started: true });
@@ -2786,6 +2812,34 @@ Start-Process -FilePath ${psQuote(exe)} -WorkingDirectory ${psQuote(base)} -Erro
   } catch (e) {
     sendJSON(res, 500, { error: e.message });
   }
+}
+
+/** 把复制过来的目录改成「客户端」：数据库指向服务器，本机不再有库 */
+function patchClientConfig(dir, server, db, port) {
+  const done = [];
+  const connFile = path.join(dir, 'connect.xml');
+  if (fs.existsSync(connFile)) {
+    let t = fs.readFileSync(connFile, 'utf8');
+    const before = t;
+    t = t.replace(/Server="[^"]*"/, 'Server="' + server + '"');
+    if (db) t = t.replace(/Database="[^"]*"/, 'Database="' + db + '"');
+    if (t !== before) {
+      fs.writeFileSync(connFile, t, 'utf8');
+      done.push('connect.xml：数据库指向 ' + server + (db ? ' / ' + db : ''));
+    }
+  }
+  const appFile = path.join(dir, 'APPConnect.xml');
+  if (fs.existsSync(appFile)) {
+    let t = fs.readFileSync(appFile, 'utf8');
+    const before = t;
+    t = t.replace(/IP="[^"]*"/, 'IP="' + server + '"');
+    if (port) t = t.replace(/Port="[^"]*"/, 'Port="' + port + '"');
+    if (t !== before) {
+      fs.writeFileSync(appFile, t, 'utf8');
+      done.push('APPConnect.xml：控制端口指向 ' + server + (port ? ':' + port : ''));
+    }
+  }
+  return done;
 }
 
 const router = {

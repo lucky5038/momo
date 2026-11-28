@@ -22,6 +22,10 @@ let statusTimer = 0
 /** 快速复制：服务器上打好补丁的 TPA 目录 → 本机 */
 const copyFrom = ref('')
 const copyTo = ref('D:\\TPA')
+/** 客户机模式：把数据库指到服务器上（客户机不装库） */
+const copyServer = ref('')
+const copyDb = ref('TPASYS')
+const copyIsClient = ref(true)
 const copy = ref<InstallCopyStatus | null>(null)
 let copyTimer = 0
 
@@ -119,7 +123,14 @@ async function onCopyStart() {
     return
   }
   try {
-    await api.installCopyStart(copyFrom.value.trim(), copyTo.value.trim() || 'D:\\TPA')
+    if (copyIsClient.value && !copyServer.value.trim()) {
+      setStatus('客户机要填服务器的地址或机器名，否则连不上库', 'warn')
+      return
+    }
+    await api.installCopyStart(copyFrom.value.trim(), copyTo.value.trim() || 'D:\\TPA', {
+      server: copyIsClient.value ? copyServer.value.trim() : '',
+      db: copyIsClient.value ? copyDb.value.trim() : '',
+    })
     setStatus('开始复制，可以放着不管，完成后会提示', 'ok')
     void pollCopy()
   } catch (e) {
@@ -256,9 +267,13 @@ onUnmounted(() => {
         </span>
       </div>
       <p class="hint">
-        服务器那台装好并打好补丁后，把它的 TPA 目录整个拷到客户机就完成安装，<strong>不用再装、也不用再打补丁</strong>。
-        前提是客户机装了 SQL Server 客户端组件、能连服务器库（或者照常装一遍客户端）。
+        <strong>只有服务端才装数据库，客户机不装库。</strong>所以客户机不是简单拷过来就行：文件拷过来之后，
+        还要把「连哪台服务器上的库」写进去。这里会自动帮你改好配置文件，你只需要填服务器地址。
       </p>
+      <label class="check">
+        <input v-model="copyIsClient" type="checkbox" :disabled="copy?.running" />
+        <span>这是客户机（数据库在服务器上，本机不装库）</span>
+      </label>
       <div class="fields">
         <label class="field">
           <span>服务器上的 TPA 目录</span>
@@ -267,6 +282,14 @@ onUnmounted(() => {
         <label class="field">
           <span>复制到本机</span>
           <input v-model="copyTo" placeholder="D:\TPA" :disabled="copy?.running" />
+        </label>
+        <label v-if="copyIsClient" class="field">
+          <span>服务器地址（数据库在哪台机器）</span>
+          <input v-model="copyServer" placeholder="192.168.5.4 或 服务器机器名" :disabled="copy?.running" />
+        </label>
+        <label v-if="copyIsClient" class="field">
+          <span>数据库名</span>
+          <input v-model="copyDb" placeholder="TPASYS" :disabled="copy?.running" />
         </label>
       </div>
       <div class="acts">
@@ -472,6 +495,14 @@ code {
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin: 0 0 10px;
 }
 .fields {
   display: grid;
