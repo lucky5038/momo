@@ -1,5 +1,5 @@
 /** 应用级常量、模块清单与实施十步清单 */
-export const APP_VERSION = '2.17.0'
+export const APP_VERSION = '2.18.0'
 
 /** 实施十步：主界面按这十步铺开；status=dev 表示已有入口，plan 表示还在规划 */
 export type StepStatus = 'dev' | 'plan'
@@ -18,7 +18,7 @@ export interface StepDef {
 
 export const STEPS: StepDef[] = [
   { no: '01', title: '启动', icon: 'start', status: 'plan' },
-  { no: '02', title: '安装', icon: 'install', status: 'plan' },
+  { no: '02', title: '安装', icon: 'install', status: 'dev', path: '/install' },
   { no: '03', title: '编码', icon: 'coding', status: 'dev', path: '/run' },
   { no: '04', title: '调研', icon: 'survey', status: 'plan' },
   { no: '05', title: '培训', icon: 'training', status: 'dev', path: '/training' },

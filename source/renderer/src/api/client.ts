@@ -168,6 +168,37 @@ export const api = {
     request<{ ok?: boolean; total?: number; items: { question: string; short: string; source: string }[] }>(
       `/api/kb/questions?limit=${limit}`,
     ),
+
+  // 安装（易助服务端 / 客户端）
+  installStatus: () => request<InstallStatus>('/api/install/status'),
+  installMount: (iso?: string) => post<{ ok: boolean; drive: string }>('/api/install/mount', { iso }),
+  installUnmount: (iso?: string) => post<{ ok: boolean }>('/api/install/unmount', { iso }),
+  installLaunch: (target: 'menu' | 'server' | 'client', iso?: string) =>
+    post<{ ok: boolean; exe: string; target: string }>('/api/install/launch', { target, iso }),
+}
+
+export interface InstallSqlService {
+  name: string
+  status: string
+}
+
+export interface InstallStatus {
+  iso: string
+  isoFound: boolean
+  isoExists: boolean
+  isoSizeMB: number
+  attached: boolean
+  drive: string
+  hasLauncher: boolean
+  hasServer: boolean
+  hasClient: boolean
+  tpaDir: string
+  tpaVersion: string
+  patches: string[]
+  sqlServices: InstallSqlService[]
+  osName: string
+  freeGB: number
+  candidates: string[]
 }
 
 export interface AskCheck {

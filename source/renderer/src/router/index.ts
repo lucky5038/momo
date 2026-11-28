@@ -5,12 +5,19 @@ import CrossFillPage from '../views/CrossFillPage.vue'
 import SettingsView from '../views/SettingsView.vue'
 import CleaningView from '../views/CleaningView.vue'
 import TrainingView from '../views/TrainingView.vue'
+import InstallView from '../views/InstallView.vue'
 import ModulePlaceholder from '../views/ModulePlaceholder.vue'
 
 /** 用 hash 路由：生产态由 app.js 兜底返回 index.html，hash 不参与后端路由判断，
  *  以后换成 history 模式时也只需改这一行。 */
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: HomeView },
+  {
+    path: '/install',
+    name: 'install',
+    component: InstallView,
+    meta: { key: 'install', title: '易助安装', step: '02 安装' },
+  },
   {
     path: '/run',
     name: 'run',

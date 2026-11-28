@@ -2442,7 +2442,205 @@ async function handleAsk(req, res) {
     sendJSON(res, 500, { error: '查库失败：' + e.message });
   }
 }
+// ===== 易助安装：挂 ISO / 启动安装程序 / 本机预检 =====
+const INSTALL_ISO_CANDIDATES = [
+  process.env.NB_TPA_ISO,
+  path.join('D:', '下载', 'YZ安装', 'TPA_9.0_Setup.iso'),
+  path.join(BASE_DIR, 'install', 'TPA_9.0_Setup.iso')
+];
+
+function psQuote(v) {
+  return "'" + String(v).replace(/'/g, "''") + "'";
+}
+
+/** 用 -EncodedCommand 跑 PowerShell，避免中文路径/引号在命令行里被吃掉 */
+function runPS(script, timeout = 60000) {
+  return new Promise((resolve) => {
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    exec(
+      'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + encoded,
+      { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        resolve({
+          ok: !err,
+          stdout: String(stdout || '').trim(),
+          stderr: String(stderr || '').trim(),
+          error: err ? err.message : ''
+        });
+      }
+    );
+  });
+}
+
+function findInstallIso() {
+  for (const p of INSTALL_ISO_CANDIDATES) {
+    if (p && fs.existsSync(p)) return p;
+  }
+  return '';
+}
+
+const INSTALL_STATUS_PS = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ErrorActionPreference = 'SilentlyContinue'
+$iso = ISO_PATH
+$out = [ordered]@{
+  iso = $iso
+  isoExists = [bool](Test-Path $iso)
+  isoSizeMB = 0
+  attached = $false
+  drive = ''
+  hasLauncher = $false
+  hasServer = $false
+  hasClient = $false
+  tpaDir = ''
+  tpaVersion = ''
+  patches = @()
+  sqlServices = @()
+  osName = ''
+  freeGB = 0
+}
+if ($out.isoExists) { $out.isoSizeMB = [math]::Round((Get-Item $iso).Length / 1MB, 1) }
+$img = Get-DiskImage -ImagePath $iso
+if ($img -and $img.Attached) {
+  $vol = $img | Get-Volume
+  if ($vol -and $vol.DriveLetter) {
+    $out.attached = $true
+    $out.drive = $vol.DriveLetter + ':'
+    $out.hasLauncher = [bool](Test-Path (Join-Path $out.drive 'Install.exe'))
+    $out.hasServer = [bool](Test-Path (Join-Path $out.drive 'Server\\setup.exe'))
+    $out.hasClient = [bool](Test-Path (Join-Path $out.drive 'Client\\setup.exe'))
+  }
+}
+foreach ($d in @('D:\\TPA', 'C:\\TPA', (Join-Path $env:ProgramFiles 'TPA'))) {
+  if ((Test-Path $d) -and (Test-Path (Join-Path $d 'TpaMain.exe'))) {
+    $out.tpaDir = $d
+    $out.tpaVersion = (Get-Item (Join-Path $d 'TpaMain.exe')).VersionInfo.FileVersion
+    $driveRoot = [System.IO.Path]::GetPathRoot($d)
+    $out.freeGB = [math]::Round((Get-PSDrive -Name $driveRoot.Substring(0,1)).Free / 1GB, 1)
+    break
+  }
+}
+if ($out.tpaDir) {
+  $out.patches = @(Get-ChildItem (Join-Path $out.tpaDir 'TPA_Patch_*.DAT') | Sort-Object Name | ForEach-Object { $_.Name })
+}
+$out.sqlServices = @(Get-Service -Name 'MSSQL*' | ForEach-Object { [ordered]@{ name = $_.Name; status = [string]$_.Status } })
+$out.osName = (Get-CimInstance Win32_OperatingSystem).Caption
+$out | ConvertTo-Json -Compress -Depth 4
+`;
+
+async function handleInstallStatus(req, res) {
+  try {
+    const iso = findInstallIso();
+    const script = INSTALL_STATUS_PS.replace('ISO_PATH', psQuote(iso));
+    const r = await runPS(script, 45000);
+    if (!r.ok || !r.stdout) {
+      return sendJSON(res, 500, { error: '预检失败：' + (r.stderr || r.error || '无输出') });
+    }
+    let data;
+    try {
+      data = JSON.parse(r.stdout);
+    } catch (e) {
+      return sendJSON(res, 500, { error: '预检结果解析失败' });
+    }
+    data.candidates = INSTALL_ISO_CANDIDATES.filter(Boolean);
+    data.isoFound = Boolean(data.isoExists);
+    sendJSON(res, 200, data);
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
+async function handleInstallMount(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    const iso = String(body.iso || findInstallIso());
+    if (!iso || !fs.existsSync(iso)) return sendJSON(res, 400, { error: '没找到安装包 ISO' });
+    const script = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ErrorActionPreference = 'Stop'
+$p = ${psQuote(iso)}
+$img = Get-DiskImage -ImagePath $p -ErrorAction SilentlyContinue
+if (-not $img -or -not $img.Attached) { Mount-DiskImage -ImagePath $p | Out-Null; Start-Sleep -Milliseconds 800 }
+$img = Get-DiskImage -ImagePath $p
+$vol = $img | Get-Volume
+if ($vol -and $vol.DriveLetter) { $vol.DriveLetter } else { throw '挂载成功但没拿到盘符（可能有别的光驱冲突）' }
+`;
+    const r = await runPS(script, 45000);
+    if (!r.ok) return sendJSON(res, 500, { error: '挂载失败：' + (r.stderr || r.error) });
+    sendJSON(res, 200, { ok: true, drive: r.stdout.replace(/\r/g, '') + ':' });
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
+async function handleInstallUnmount(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    const iso = String(body.iso || findInstallIso());
+    const script = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ErrorActionPreference = 'SilentlyContinue'
+Dismount-DiskImage -ImagePath ${psQuote(iso)} | Out-Null
+'ok'
+`;
+    await runPS(script, 30000);
+    sendJSON(res, 200, { ok: true });
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
+async function handleInstallLaunch(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    const target = String(body.target || 'menu');
+    const iso = String(body.iso || findInstallIso());
+    const st = await new Promise((resolve) => {
+      const script = INSTALL_STATUS_PS.replace('ISO_PATH', psQuote(iso));
+      runPS(script, 45000).then((r) => {
+        try {
+          resolve(JSON.parse(r.stdout || '{}'));
+        } catch (e) {
+          resolve({});
+        }
+      });
+    });
+    if (!st.attached || !st.drive) {
+      return sendJSON(res, 400, { error: '安装包还没挂载，先点「挂载安装包」' });
+    }
+    const map = {
+      menu: path.join(st.drive, 'Install.exe'),
+      server: path.join(st.drive, 'Server', 'setup.exe'),
+      client: path.join(st.drive, 'Client', 'setup.exe')
+    };
+    const exe = map[target] || map.menu;
+    if (!fs.existsSync(exe)) return sendJSON(res, 400, { error: '安装程序不存在：' + exe });
+    // 安装程序要管理员权限：用 Start-Process -Verb RunAs 交给 ShellExecute，
+    // 直接 CreateProcess 拉起来的话它会因为拿不到提权静默退出（实测踩过）。
+    const script = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$exe = ${psQuote(exe)}
+$dir = ${psQuote(path.dirname(exe))}
+try {
+  Start-Process -FilePath $exe -WorkingDirectory $dir -Verb RunAs -ErrorAction Stop
+} catch {
+  Start-Process -FilePath $exe -WorkingDirectory $dir -ErrorAction Stop
+}
+'ok'
+`;
+    const r = await runPS(script, 60000);
+    if (!r.ok) return sendJSON(res, 500, { error: '启动失败：' + (r.stderr || r.error) });
+    sendJSON(res, 200, { ok: true, exe, target, elevated: true });
+  } catch (e) {
+    sendJSON(res, 500, { error: e.message });
+  }
+}
+
 const router = {
+  '/api/install/status': handleInstallStatus,
+  '/api/install/mount': handleInstallMount,
+  '/api/install/unmount': handleInstallUnmount,
+  '/api/install/launch': handleInstallLaunch,
   '/api/meta': handleMeta,
   '/api/cleaning/inspect': handleCleaningInspect,
   '/api/cleaning/templates': handleCleaningTemplates,
