@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { api, type AskResponse } from '../api/client'
+import type { Meta, ColInfo } from '../api/crossfill'
 import { errorMessage } from '../lib/error'
 
 const q = ref('')
@@ -10,6 +12,87 @@ const loading = ref(false)
 const res = ref<AskResponse | null>(null)
 const err = ref('')
 const route = useRoute()
+const router = useRouter()
+
+/** 一句话带值：把「进货单 960 带 采购单 单号」解析成带值配置 */
+interface XfPlan {
+  doc: string
+  docName: string
+  tgt: string
+  tgtName: string
+  src: string
+  srcName: string
+  val: string
+  valName: string
+}
+const plan = ref<XfPlan | null>(null)
+const planErr = ref('')
+
+function pickCol(cols: ColInfo[], want: string): ColInfo | null {
+  const w = want.trim()
+  if (!w) return null
+  const byCode = cols.find((c) => c.col.slice(-3) === w)
+  if (byCode) return byCode
+  return cols.find((c) => (c.desc || '').includes(w)) || cols.find((c) => c.col.toUpperCase() === w.toUpperCase()) || null
+}
+
+function pickDoc(meta: Meta, name: string) {
+  const n = name.replace(/[的单据表\s]/g, '')
+  return meta.docs.find((d) => d.name.replace(/\s/g, '').startsWith(n)) || meta.docs.find((d) => d.name.includes(n)) || null
+}
+
+async function tryXfill(word: string): Promise<boolean> {
+  const text = word.replace(/\s/g, '')
+  const at = text.indexOf('带')
+  if (at <= 2) return false
+  const left = text.slice(0, at)
+  const right = text.slice(at + 1)
+  if (!left || !right) return false
+  const lm = left.match(/^(.+?)(\d{2,3}|[\u4e00-\u9fa5]{2,6})$/)
+  const rm = right.match(/^(.+?)(单号|编号|数量|单价|名称|金额|日期|批号|规格)$/)
+  if (!lm || !rm) return false
+  const [, a, colWant] = lm
+  const [, b, fieldWant] = rm
+  planErr.value = ''
+  try {
+    const meta = await api.meta<Meta>()
+    const findDoc = (n: string) => {
+      const hit = meta.docs.filter((d) => d.name.includes(n))
+      if (!hit.length) return null
+      return hit.find((d) => d.name.includes('头档')) || hit[0]
+    }
+    const doc = findDoc(a)
+    const src = findDoc(b)
+    if (!doc || !src) {
+      planErr.value = `没认出「${!doc ? a : b}」是哪张单据，写全名试试（如「进货单」「采购单」）`
+      return true
+    }
+    const tgt = pickCol(meta.tgtAllCols[doc.id] || [], colWant)
+    const val = pickCol(meta.srcAllCols[src.id] || [], fieldWant)
+    if (!tgt) {
+      planErr.value = `「${doc.name}」里没找到「${colWant}」这一列`
+      return true
+    }
+    if (!val) {
+      planErr.value = `「${src.name}」里没找到「${fieldWant}」这个字段`
+      return true
+    }
+    plan.value = {
+      doc: doc.id, docName: doc.name, tgt: tgt.col, tgtName: tgt.desc || tgt.col,
+      src: src.id, srcName: src.name, val: val.col, valName: val.desc || val.col,
+    }
+    res.value = null
+    return true
+  } catch (e) {
+    planErr.value = errorMessage(e)
+    return true
+  }
+}
+function goXfill() {
+  if (!plan.value) return
+  const p = plan.value
+  void router.push({ path: '/run', query: { doc: p.doc, tgt: p.tgt, src: p.src, val: p.val } })
+}
 
 const SAMPLES = ['采购底稿无法抛转是什么问题', '进货单审核不了怎么办', '还有哪些单据卡在未审核']
 
@@ -17,8 +100,13 @@ async function submit(text?: string) {
   const word = (text ?? q.value).trim()
   if (!word) return
   q.value = word
+  plan.value = null
   loading.value = true
   err.value = ''
+  if (await tryXfill(word)) {
+    loading.value = false
+    return
+  }
   try {
     res.value = await api.ask(word)
     await nextTick()
@@ -48,7 +136,6 @@ function reset() {
   <div class="ask" :class="{ compact: !!res }">
     <div class="inner">
       <div v-if="!res" class="hero">
-        <div class="kick">EASYHELP · 助手</div>
         <h1>有什么问题，直接问</h1>
         <p class="sub">用你自己的话说，比如「采购底稿抛不出去」「进货单审核不了」</p>
       </div>
@@ -65,15 +152,23 @@ function reset() {
             {{ loading ? '查询中…' : '诊断' }}
           </button>
         </div>
-        <div v-if="!res" class="hint">
-          <i class="dot" />只读检查，不改你的数据 · 能查：抛转失败 / 审核不了 / 带值为空 / 清洗报错
-        </div>
+
       </div>
 
       <div v-if="!res" class="chips">
         <button v-for="s in SAMPLES" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
       </div>
 
+      <div v-if="plan" class="card plan">
+        <h3>已解析出带值配置</h3>
+        <p class="strong">目标 {{ plan.docName }} · {{ plan.tgtName }} ← 来源 {{ plan.srcName }} · {{ plan.valName }}</p>
+        <p class="pmeta">{{ plan.doc }}.{{ plan.tgt }} ← {{ plan.src }}.{{ plan.val }}</p>
+        <div class="prow">
+          <button class="send" @click="goXfill">去带值页（已预填）</button>
+          <button class="again" @click="plan = null">换个说法</button>
+        </div>
+      </div>
+      <p v-if="planErr" class="err">{{ planErr }}</p>
       <p v-if="err" class="err">{{ err }}</p>
 
       <div v-if="res" class="result">
@@ -117,6 +212,9 @@ function reset() {
 </template>
 
 <style scoped>
+  .plan h3 { margin: 0 0 8px; font-size: 15px; color: var(--seal); }
+  .plan .pmeta { margin: 0 0 10px; font-size: 12px; color: var(--ink-3); font-family: Consolas, monospace; }
+  .plan .prow { display: flex; align-items: center; gap: 10px; }
 .ask {
   flex: 1;
   min-height: 100%;

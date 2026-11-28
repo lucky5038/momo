@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import appIcon from '../assets/app-icon.png'
 /** 模块页顶栏：返回 + 当前位置；右上统一状态胶囊（StatusPill）
  *  自绘标题栏，右侧留出系统按钮区 */
 import { computed } from 'vue'
@@ -24,6 +25,11 @@ function goBack() {
 
 <template>
   <header class="topbar">
+    <div class="brand">
+      <img :src="appIcon" alt="" class="appic" />
+      <span>N-B 助手</span>
+    </div>
+
     <div class="left">
       <button class="back" type="button" :title="isGlobal ? '返回上一页' : '返回主界面'" @click="goBack">
         {{ isGlobal ? '← 返回' : '← 返回主界面' }}
@@ -39,10 +45,32 @@ function goBack() {
 </template>
 
 <style scoped>
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  height: 30px;
+  padding-right: 14px;
+  margin-right: 2px;
+  border-right: 1px solid var(--line);
+  font-size: var(--fs-sub);
+  font-weight: 700;
+  color: var(--ink);
+  -webkit-app-region: no-drag;
+}
+
+.brand .appic {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
   height: 52px;
   /* 右侧留给系统最小化/最大化/关闭按钮（自绘标题栏） */
@@ -56,6 +84,7 @@ function goBack() {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  flex: 1 1 auto;
   -webkit-app-region: no-drag;
 }
 

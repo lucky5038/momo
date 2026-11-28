@@ -2,6 +2,7 @@
 /** 跨表带值（P2）：01 目标 → 02 来源 → 高级选项 → 预览/执行。
  *  行为对齐旧界面 #tab-sync，差异只在"切单据/来源会清空旧结果"这一处（旧版会残留）。 */
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import ColumnCombo from '../components/ColumnCombo.vue'
 import TriggersView from './TriggersView.vue'
@@ -41,8 +42,20 @@ const {
   metaError,
 } = storeToRefs(store)
 
-onMounted(() => {
-  if (!docs.value.length) store.loadMeta()
+const route = useRoute()
+
+onMounted(async () => {
+  if (!docs.value.length) await store.loadMeta()
+  const doc = String(route.query.doc || '')
+  const tgt = String(route.query.tgt || '')
+  const src = String(route.query.src || '')
+  const val = String(route.query.val || '')
+  if (doc && src) {
+    store.setDoc(doc)
+    store.setSrc(src)
+    if (tgt) store.setTgtCol(tgt)
+    if (val) store.setSrcValCol(val)
+  }
 })
 
 // 账套/服务器切换后字典必须重拉，否则会拿旧账套的列去写新库
