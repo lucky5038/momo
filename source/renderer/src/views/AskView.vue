@@ -222,7 +222,6 @@ function reset() {
           <div v-for="(e, i) in res.entries" :key="i" class="card">
             <p v-if="!e.negative && useBig(e)" class="kbAns">{{ e.answer.map(stripPrefix).join('、') }}</p>
             <template v-else>
-              <p v-if="e.negative" class="kbQ">{{ e.question }}</p>
               <ul class="kansBig">
                 <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
               </ul>
@@ -433,9 +432,10 @@ function reset() {
 }
 .strong {
   margin: 0;
-  font-size: var(--fs-card);
-  font-weight: 700;
-  color: var(--ink);
+  font-size: var(--fs-section);
+  font-weight: 600;
+  color: var(--ink-1);
+  line-height: 1.6;
 }
 .item {
   display: flex;
@@ -495,23 +495,24 @@ function reset() {
 /** 题库答案：短答案一行说完，长答案逐条列 */
 .kbAns {
   margin: 0 0 6px;
-  font-size: 19px;
+  font-size: var(--fs-card);
   font-weight: 600;
   color: var(--ink-1);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .kbQ {
   margin: 0 0 8px;
-  font-size: var(--fs-sub);
-  color: var(--ink-2);
-  line-height: 1.6;
+  font-size: var(--fs-section);
+  font-weight: 600;
+  color: var(--ink-1);
+  line-height: 1.5;
 }
 .kansBig {
   margin: 0 0 6px;
   padding-left: 20px;
   font-size: var(--fs-body);
   color: var(--ink-1);
-  line-height: 1.8;
+  line-height: 1.85;
 }
 .ktag {
   display: inline-block;
