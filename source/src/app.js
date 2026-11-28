@@ -2250,6 +2250,25 @@ function kbShort(question) {
   return s.length > 16 ? s.slice(0, 16) + '…' : s;
 }
 
+/** 兜底建议也用知识库真题：点了必定有答案，不会出现"这个问题我还不会查" */
+function kbSampleQuestions(n) {
+  const kb = loadKb();
+  const pool = kb.docs.filter(function (d) {
+    return d.kind === 'exam' && d.answer && d.answer.length && d.question.length <= 46;
+  });
+  const out = [];
+  const seen = new Set();
+  let guard = 0;
+  while (out.length < n && seen.size < pool.length && guard < 200) {
+    guard += 1;
+    const i = Math.floor(Math.random() * pool.length);
+    if (seen.has(i)) continue;
+    seen.add(i);
+    out.push(pool[i].question);
+  }
+  return out;
+}
+
 /** 主界面「可以问这些」用：随机给几条知识库里真有答案的题 */
 function handleKbQuestions(req, res) {
   const u = new URL(req.url, 'http://localhost');
@@ -2351,34 +2370,34 @@ async function handleAsk(req, res) {
   }
   const q = String(body.q || '').trim();
   if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
+  // 先问知识库（题库/规则/经验说法）：知识库是有出处的原题，命中就直接答，优先级高于关键词诊断
+  const kbHits = askKb(q, 3);
+  if (kbHits.length) {
+    return sendJSON(res, 200, {
+      ok: true,
+      kind: 'kb',
+      intent: 'kb',
+      question: q,
+      title: kbHits.length > 1 ? '知识库里查到 ' + kbHits.length + ' 条' : '知识库里查到了',
+      summary: '',
+      entries: kbHits,
+      suggestions: [],
+      checks: [],
+      next: [],
+      elapsedMs: Date.now() - t0
+    });
+  }
   const hit = ASK_INTENTS.find(function (it) {
     return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });
   });
   if (!hit) {
-    // 先问知识库（题库/规则/经验说法），命中就直接答，不查库
-    const kbHits = askKb(q, 3);
-    if (kbHits.length) {
-      return sendJSON(res, 200, {
-        ok: true,
-        kind: 'kb',
-        intent: 'kb',
-        question: q,
-        title: kbHits.length > 1 ? '知识库里查到 ' + kbHits.length + ' 条' : '知识库里查到了',
-        summary: '这些来自我们收录的资料，不是实时查库；和现场不一致以现场为准。',
-        entries: kbHits,
-        suggestions: ['采购底稿抛转不了', '明细单价是 0 会怎样', '底稿没审核能不能抛转'],
-        checks: [],
-        next: [],
-        elapsedMs: Date.now() - t0
-      });
-    }
     return sendJSON(res, 200, {
       ok: true,
       intent: 'unknown',
       question: q,
       title: '这个问题我还不会查',
       summary: '我只做只读检查，目前能查下面这几类；你把问题换个说法也可以。',
-      suggestions: ['采购底稿抛转不了', '明细单价是 0 会怎样', '底稿没审核能不能抛转'],
+      suggestions: kbSampleQuestions(3),
       checks: [],
       next: [],
       elapsedMs: Date.now() - t0
