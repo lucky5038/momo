@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRouter } from 'vue-router'
-import { api, type AskResponse } from '../api/client'
+import { api, type AskKbEntry, type AskResponse } from '../api/client'
 import type { Meta, ColInfo } from '../api/crossfill'
 import { errorMessage } from '../lib/error'
 
@@ -108,6 +108,13 @@ const SAMPLE_POOL = [
   '计件工资信息能手工录入吗',
 ]
 const samples = ref<string[]>([])
+
+/** 题库答案里去掉「A、」这种选项前缀，直接给内容 */
+const stripPrefix = (s: string) => s.replace(/^[A-D]、\s*/, '').trim()
+/** 短的（每条不超过 14 字）合成一行说，长的逐条列 */
+function isShortAnswer(e: AskKbEntry) {
+  return e.answer.every((a) => stripPrefix(a).length <= 14)
+}
 function pickSamples() {
   const pool = [...SAMPLE_POOL]
   const out: string[] = []
@@ -202,20 +209,20 @@ function reset() {
           <button class="again" @click="reset">再问一个</button>
         </p>
 
-        <div class="card">
+        <div v-if="res.kind !== 'kb'" class="card">
           <h3>{{ res.title }}</h3>
           <p class="strong">{{ res.summary }}</p>
         </div>
 
-        <div v-if="res.kind === 'kb' && res.entries?.length" class="card">
-          <h4>收录的资料里是这么写的</h4>
-          <div v-for="(e, i) in res.entries" :key="i" class="kbItem">
-            <p class="kq">{{ e.question }}</p>
-            <p v-if="e.negative" class="knote">这题问的是「哪个不正确」，下面列的是其余选项，也就是正确做法：</p>
-            <ul class="kans">
-              <li v-for="(a, j) in e.answer" :key="j">{{ a }}</li>
+        <div v-if="res.kind === 'kb' && res.entries?.length" class="kbList">
+          <div v-for="(e, i) in res.entries" :key="i" class="card">
+            <p v-if="!e.negative && isShortAnswer(e)" class="kbAns">{{ e.answer.map(stripPrefix).join('、') }}</p>
+            <ul v-else class="kansBig">
+              <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
             </ul>
-            <p class="ksrc">{{ e.source }}<span v-if="e.note"> · {{ e.note }}</span></p>
+            <p class="ksrc">
+              <span v-if="e.negative">问的是「哪个不正确」，上面是正确做法 · </span>{{ e.question }} · {{ e.source }}
+            </p>
           </div>
         </div>
 
@@ -475,36 +482,30 @@ function reset() {
   font-size: var(--fs-sub);
   color: var(--ink-2);
 }
-.kbItem {
-  padding: 10px 0;
-  border-top: 1px solid var(--line-soft);
+.kbList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.kbItem:first-of-type {
-  border-top: 0;
-  padding-top: 2px;
-}
-.kq {
+/** 题库答案：短答案一行说完，长答案逐条列 */
+.kbAns {
   margin: 0 0 6px;
-  font-size: var(--fs-sub);
+  font-size: 19px;
   font-weight: 600;
   color: var(--ink-1);
-  line-height: 1.6;
+  line-height: 1.5;
 }
-.knote {
+.kansBig {
   margin: 0 0 6px;
-  font-size: var(--fs-xs);
-  color: var(--seal);
-}
-.kans {
-  margin: 0;
-  padding-left: 18px;
-  font-size: var(--fs-sub);
-  color: var(--ink-2);
-  line-height: 1.75;
+  padding-left: 20px;
+  font-size: var(--fs-body);
+  color: var(--ink-1);
+  line-height: 1.8;
 }
 .ksrc {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: var(--fs-xs);
   color: var(--ink-4);
+  line-height: 1.6;
 }
 </style>
