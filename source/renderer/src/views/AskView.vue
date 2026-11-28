@@ -227,8 +227,9 @@ function reset() {
             <ul v-else class="kansBig">
               <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
             </ul>
-            <p class="ksrc">
-              <span v-if="e.note" class="ktag">{{ e.note }}</span><span v-if="e.negative">问的是「哪个不正确」，上面是正确做法 · </span><span v-if="e.kind === 'exam'">{{ e.question }} · </span>{{ e.source }}
+            <p v-if="e.note || e.negative" class="ksrc">
+              <span v-if="e.note" class="ktag">{{ e.note }}</span>
+              <span v-if="e.negative">问的是「哪个不正确」，上面是正确做法</span>
             </p>
           </div>
         </div>
