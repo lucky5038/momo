@@ -45,6 +45,16 @@ const {
 
 const route = useRoute()
 
+/** 某列是否全空（全空就不显示这一列，避免出现大片空白格） */
+function colVisible(rows: Record<string, unknown>[] | undefined, key: string) {
+  if (!rows || !rows.length) return true
+  return rows.some((r) => String(r[key] ?? '').trim() !== '')
+}
+const previewHasSeq = computed(() => colVisible(preview.value?.sample as Record<string, unknown>[] | undefined, '序号'))
+const previewHasNow = computed(() => colVisible(preview.value?.sample as Record<string, unknown>[] | undefined, '现值'))
+const probeHasSeq = computed(() => colVisible(probe.value?.sample as Record<string, unknown>[] | undefined, '序号'))
+const probeHasNow = computed(() => colVisible(probe.value?.sample as Record<string, unknown>[] | undefined, '现值'))
+
 onMounted(async () => {
   if (!docs.value.length) await store.loadMeta()
   const doc = String(route.query.doc || '')
@@ -56,6 +66,7 @@ onMounted(async () => {
     store.setSrc(src)
     if (tgt) store.setTgtCol(tgt)
     if (val) store.setSrcValCol(val)
+    if (String(route.query.auto || '') === '1' && store.canPreview) void store.previewNow()
   }
 })
 
@@ -286,16 +297,16 @@ async function onExecute() {
         <thead>
           <tr>
             <th>单号</th>
-            <th>序号</th>
-            <th>现值</th>
+            <th v-if="previewHasSeq">序号</th>
+            <th v-if="previewHasNow">现值</th>
             <th>应带</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(row, i) in preview.sample" :key="(row['单号'] || '') + '#' + (row['序号'] || i)">
             <td>{{ row['单号'] ?? '—' }}</td>
-            <td>{{ row['序号'] ?? '—' }}</td>
-            <td>{{ row['现值'] ?? '—' }}</td>
+            <td v-if="previewHasSeq">{{ row['序号'] ?? '—' }}</td>
+            <td v-if="previewHasNow">{{ row['现值'] ?? '—' }}</td>
             <td>{{ row['应带'] ?? '—' }}</td>
           </tr>
         </tbody>
@@ -304,11 +315,11 @@ async function onExecute() {
             <p v-if="probe" class="sub">按「只填空」没有可填的行；<b>如果勾选「强制覆盖」，会写入 {{ probe.total }} 行</b>（下面是要写入的样本，只看不写）。</p>
             <p v-else class="sub">没有可填的行。</p>
             <table v-if="probe" class="rows">
-              <thead><tr><th>单号</th><th>序号</th><th>现值</th><th>应带</th></tr></thead>
+              <thead><tr><th>单号</th><th v-if="probeHasSeq">序号</th><th v-if="probeHasNow">现值</th><th>应带</th></tr></thead>
               <tbody>
                 <tr v-for="(r, i) in probe.sample" :key="'p' + i">
-                  <td>{{ r['单号'] }}</td><td>{{ r['序号'] }}</td>
-                  <td>{{ r['现值'] ? r['现值'] : '—' }}</td><td>{{ r['应带'] }}</td>
+                  <td>{{ r['单号'] }}</td><td v-if="probeHasSeq">{{ r['序号'] }}</td>
+                  <td v-if="probeHasNow">{{ r['现值'] ? r['现值'] : '—' }}</td><td>{{ r['应带'] }}</td>
                 </tr>
               </tbody>
             </table>
@@ -527,23 +538,55 @@ select:disabled {
   margin-bottom: 8px;
 }
 
-.grid {
+.grid,
+.rows {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   font-size: var(--fs-xs);
 }
 
 .grid th,
-.grid td {
+.grid td,
+.rows th,
+.rows td {
   text-align: left;
-  padding: 5px 8px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--line-soft);
+  border-left: 1px solid var(--line-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.grid th {
+.grid th:first-child,
+.grid td:first-child,
+.rows th:first-child,
+.rows td:first-child {
+  border-left: 0;
+  padding-left: 2px;
+}
+
+.grid th:last-child,
+.grid td:last-child,
+.rows th:last-child,
+.rows td:last-child {
+  padding-right: 2px;
+}
+
+.grid th,
+.rows th {
   color: var(--ink-3);
   font-weight: 500;
+  letter-spacing: .5px;
 }
+
+.grid tbody tr:nth-child(even),
+.rows tbody tr:nth-child(even) {
+  background: rgba(28, 27, 25, .022);
+}
+
+
 
 
 .path {
