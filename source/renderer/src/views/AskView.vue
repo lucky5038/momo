@@ -222,13 +222,13 @@ function reset() {
         <div v-if="res.kind === 'kb' && res.entries?.length" class="kbList">
           <div v-for="(e, i) in res.entries" :key="i" class="card">
             <p v-if="!e.negative && useBig(e)" class="kbAns">{{ e.answer.map(stripPrefix).join('、') }}</p>
-            <ul v-else class="kansBig">
-              <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
-            </ul>
-            <p v-if="e.note || e.negative" class="ksrc">
-              <span v-if="e.note" class="ktag">{{ e.note }}</span>
-              <span v-if="e.negative">问的是「哪个不正确」，上面是正确做法</span>
-            </p>
+            <template v-else>
+              <p v-if="e.questionPositive" class="kbQ">{{ e.questionPositive }}</p>
+              <ul class="kansBig">
+                <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
+              </ul>
+            </template>
+            <p v-if="e.note" class="ksrc"><span class="ktag">{{ e.note }}</span></p>
           </div>
         </div>
 
@@ -500,6 +500,12 @@ function reset() {
   font-weight: 600;
   color: var(--ink-1);
   line-height: 1.5;
+}
+.kbQ {
+  margin: 0 0 8px;
+  font-size: var(--fs-sub);
+  color: var(--ink-2);
+  line-height: 1.6;
 }
 .kansBig {
   margin: 0 0 6px;

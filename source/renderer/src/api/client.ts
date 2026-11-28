@@ -180,6 +180,7 @@ export interface AskCheck {
 export interface AskKbEntry {
   kind?: string
   question: string
+  questionPositive?: string
   answer: string[]
   negative: boolean
   source: string

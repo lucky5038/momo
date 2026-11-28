@@ -72,12 +72,26 @@ for (const line of lines) {
 }
 push()
 
+/** 反向题改成正向问法：错误的→正确的、不正确→正确、不属于→属于 */
+function toPositive(q) {
+  // 只翻转第一处否定（字符串 replace 默认只换第一个）
+  return String(q)
+    .replace('不正确的', '正确的')
+    .replace('错误的', '正确的')
+    .replace('不正确', '正确')
+    .replace('不对的', '对的')
+    .replace('不属于', '属于')
+    .replace('不包括', '包括')
+}
+
 // 2) 按题型决定收录什么
 const entries = []
 const skipped = []
 for (const q of questions) {
   const marked = q.options.filter((o) => o.marked)
-  const negative = /不正确|不正确的|错误|不对/.test(q.question)
+  const negative =
+    /不正确的|不对的/.test(q.question) ||
+    (/错误/.test(q.question) && /说法|描述|叙述|哪个|哪一项|的是/.test(q.question))
   if (!q.question || q.question.length < 6) {
     skipped.push({ no: q.no, reason: '题干太短', question: q.question })
     continue
@@ -97,6 +111,7 @@ for (const q of questions) {
     source: '易助B级题库',
     no: q.no,
     question: q.question,
+    questionPositive: negative ? toPositive(q.question) : null,
     negative,
     answer: picks.map((o) => (o.key ? `${o.key}、${o.text}` : o.text)),
     markedOption: marked.map((o) => (o.key ? `${o.key}、${o.text}` : o.text)).join(' / '),

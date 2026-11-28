@@ -2176,6 +2176,7 @@ function loadKb() {
         kind: it.kind,
         source: e.source || it.kind,
         question: String(e.question),
+        questionPositive: e.questionPositive ? String(e.questionPositive) : '',
         answer: Array.isArray(e.answer) ? e.answer : e.answer ? [String(e.answer)] : [],
         negative: !!e.negative,
         note: e.note || (it.kind === 'reference' ? '参考' : '')
@@ -2214,7 +2215,9 @@ function askKb(q, limit) {
   if (!kb.docs.length) return [];
   const scored = kb.docs
     .map(function (d) {
-      return { doc: d, score: kbScore(q, d.question) };
+      const s1 = kbScore(q, d.question);
+      const s2 = d.questionPositive ? kbScore(q, d.questionPositive) : 0;
+      return { doc: d, score: Math.max(s1, s2) };
     })
     .filter(function (x) {
       return x.score >= 0.42;
@@ -2231,7 +2234,7 @@ function askKb(q, limit) {
     const key = s.doc.question.slice(0, 30);
     if (used.has(key)) continue;
     used.add(key);
-    out.push({ kind: s.doc.kind, question: s.doc.question, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
+    out.push({ kind: s.doc.kind, question: s.doc.question, questionPositive: s.doc.questionPositive, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
     if (out.length >= (limit || 3)) break;
   }
   return out;
