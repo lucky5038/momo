@@ -172,8 +172,19 @@ export interface AskCheck {
   rows: string[]
 }
 
+export interface AskKbEntry {
+  question: string
+  answer: string[]
+  negative: boolean
+  source: string
+  note: string
+  score: number
+}
+
 export interface AskResponse {
   ok?: boolean
+  /** kb = 命中本地知识库；其它为实时查库的诊断 */
+  kind?: 'kb' | string
   intent: string
   question: string
   title: string
@@ -181,5 +192,6 @@ export interface AskResponse {
   checks: AskCheck[]
   next: string[]
   suggestions?: string[]
+  entries?: AskKbEntry[]
   elapsedMs?: number
 }

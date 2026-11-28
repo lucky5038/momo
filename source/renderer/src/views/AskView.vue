@@ -94,7 +94,29 @@ function goXfill() {
   void router.push({ path: '/run', query: { doc: p.doc, tgt: p.tgt, src: p.src, val: p.val } })
 }
 
-const SAMPLES = ['采购底稿无法抛转是什么问题', '进货单审核不了怎么办', '还有哪些单据卡在未审核']
+// 示例问题池：每次进页面随机抽 3 条，别每次都看到一样的
+const SAMPLE_POOL = [
+  '采购底稿无法抛转是什么问题',
+  '进货单审核不了怎么办',
+  '还有哪些单据卡在未审核',
+  '明细单价是 0 会怎样',
+  '底稿没审核能不能抛转',
+  '销货单现销生成的收款单会自动审核吗',
+  '商品拆解单的单身仓库默认带哪个',
+  '报价单的有效日期是怎么算的',
+  '会计参数里制单权限控制到凭证类别是什么意思',
+  '计件工资信息能手工录入吗',
+]
+const samples = ref<string[]>([])
+function pickSamples() {
+  const pool = [...SAMPLE_POOL]
+  const out: string[] = []
+  while (out.length < 3 && pool.length) {
+    out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+  }
+  samples.value = out
+}
+pickSamples()
 
 async function submit(text?: string) {
   const word = (text ?? q.value).trim()
@@ -128,6 +150,7 @@ function reset() {
   res.value = null
   err.value = ''
   q.value = ''
+  pickSamples()
   void nextTick(() => inputEl.value?.focus())
 }
 </script>
@@ -156,7 +179,7 @@ function reset() {
       </div>
 
       <div v-if="!res" class="chips">
-        <button v-for="s in SAMPLES" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
+        <button v-for="s in samples" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
       </div>
 
       <div v-if="plan" class="card plan">
@@ -173,7 +196,8 @@ function reset() {
 
       <div v-if="res" class="result">
         <p class="meta">
-          <span v-if="res.intent !== 'unknown'">只读检查 · 用时 {{ (res.elapsedMs ?? 0) >= 1000 ? ((res.elapsedMs ?? 0) / 1000).toFixed(1) + ' 秒' : (res.elapsedMs ?? 0) + ' 毫秒' }} · 没动你任何数据</span>
+          <span v-if="res.kind === 'kb'">知识库 · 收录的资料，不是实时查库</span>
+          <span v-else-if="res.intent !== 'unknown'">只读检查 · 用时 {{ (res.elapsedMs ?? 0) >= 1000 ? ((res.elapsedMs ?? 0) / 1000).toFixed(1) + ' 秒' : (res.elapsedMs ?? 0) + ' 毫秒' }} · 没动你任何数据</span>
           <span v-else>只读检查</span>
           <button class="again" @click="reset">再问一个</button>
         </p>
@@ -181,6 +205,18 @@ function reset() {
         <div class="card">
           <h3>{{ res.title }}</h3>
           <p class="strong">{{ res.summary }}</p>
+        </div>
+
+        <div v-if="res.kind === 'kb' && res.entries?.length" class="card">
+          <h4>收录的资料里是这么写的</h4>
+          <div v-for="(e, i) in res.entries" :key="i" class="kbItem">
+            <p class="kq">{{ e.question }}</p>
+            <p v-if="e.negative" class="knote">这题问的是「哪个不正确」，下面列的是其余选项，也就是正确做法：</p>
+            <ul class="kans">
+              <li v-for="(a, j) in e.answer" :key="j">{{ a }}</li>
+            </ul>
+            <p class="ksrc">{{ e.source }}<span v-if="e.note"> · {{ e.note }}</span></p>
+          </div>
         </div>
 
         <div v-if="res.checks.length" class="card">
@@ -438,5 +474,37 @@ function reset() {
   margin: 0 0 4px;
   font-size: var(--fs-sub);
   color: var(--ink-2);
+}
+.kbItem {
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.kbItem:first-of-type {
+  border-top: 0;
+  padding-top: 2px;
+}
+.kq {
+  margin: 0 0 6px;
+  font-size: var(--fs-sub);
+  font-weight: 600;
+  color: var(--ink-1);
+  line-height: 1.6;
+}
+.knote {
+  margin: 0 0 6px;
+  font-size: var(--fs-xs);
+  color: var(--seal);
+}
+.kans {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-sub);
+  color: var(--ink-2);
+  line-height: 1.75;
+}
+.ksrc {
+  margin: 6px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-4);
 }
 </style>

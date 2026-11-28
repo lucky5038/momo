@@ -2114,6 +2114,125 @@ const ASK_INTENTS = [
   }
 ];
 
+// ===== 本地知识库：题库 / 规则 / 参考说法 =====
+// 目录里可以放 exam/*.json（题库）、rules.json（硬规则）、reference.json（经验说法）
+const KB_DIRS = [
+  path.join(__dirname, '..', 'kb'),
+  process.env.NB_KB_DIR || path.join(BASE_DIR, 'kb')
+];
+let kbCache = null;
+
+function readKbJson(file) {
+  try {
+    const t = fs.readFileSync(file, 'utf8');
+    return JSON.parse(t);
+  } catch (e) {
+    return null;
+  }
+}
+
+function collectKbFiles(dir, kind, out) {
+  let names = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch (e) {
+    return;
+  }
+  names.forEach(function (n) {
+    const full = path.join(dir, n);
+    try {
+      if (fs.statSync(full).isDirectory()) {
+        collectKbFiles(full, kind, out);
+      } else if (/\.json$/i.test(n)) {
+        out.push({ kind: kind, file: full });
+      }
+    } catch (e) {
+      /* 跳过读不到的文件 */
+    }
+  });
+}
+
+function loadKb() {
+  if (kbCache) return kbCache;
+  const files = [];
+  KB_DIRS.forEach(function (dir) {
+    const exam = path.join(dir, 'exam');
+    collectKbFiles(exam, 'exam', files);
+    ['rules.json', 'reference.json'].forEach(function (n) {
+      const f = path.join(dir, n);
+      if (fs.existsSync(f)) files.push({ kind: n.replace('.json', ''), file: f });
+    });
+  });
+  const docs = [];
+  files.forEach(function (it) {
+    const data = readKbJson(it.file);
+    if (!data) return;
+    const list = Array.isArray(data) ? data : data.entries || [];
+    list.forEach(function (e, i) {
+      if (!e || !e.question) return;
+      docs.push({
+        id: e.id || it.kind + '-' + i,
+        kind: it.kind,
+        source: e.source || it.kind,
+        question: String(e.question),
+        answer: Array.isArray(e.answer) ? e.answer : e.answer ? [String(e.answer)] : [],
+        negative: !!e.negative,
+        note: e.note || ''
+      });
+    });
+  });
+  kbCache = { at: Date.now(), files: files.length, docs: docs };
+  return kbCache;
+}
+
+function kbBigrams(text) {
+  const s = String(text).replace(/[\s，。、；：？！“”‘’（）()《》【】,.;:?!"'\-_/\\]+/g, '');
+  const out = [];
+  for (let i = 0; i < s.length - 1; i++) out.push(s.slice(i, i + 2));
+  return out;
+}
+
+function kbScore(a, b) {
+  const A = kbBigrams(a);
+  const B = kbBigrams(b);
+  if (!A.length || !B.length) return 0;
+  const setB = new Set(B);
+  let hit = 0;
+  const seen = new Set();
+  A.forEach(function (g) {
+    if (setB.has(g) && !seen.has(g)) {
+      seen.add(g);
+      hit += 1;
+    }
+  });
+  return (2 * hit) / (new Set(A).size + setB.size);
+}
+
+function askKb(q, limit) {
+  const kb = loadKb();
+  if (!kb.docs.length) return [];
+  const scored = kb.docs
+    .map(function (d) {
+      return { doc: d, score: kbScore(q, d.question) };
+    })
+    .filter(function (x) {
+      return x.score >= 0.34;
+    })
+    .sort(function (a, b) {
+      return b.score - a.score;
+    });
+  const out = [];
+  const used = new Set();
+  for (const s of scored) {
+    const key = s.doc.question.slice(0, 30);
+    if (used.has(key)) continue;
+    used.add(key);
+    out.push({ question: s.doc.question, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
+    if (out.length >= (limit || 3)) break;
+  }
+  return out;
+}
+
 async function readOnlyQuery(p, sql) {
   const r = await p.request().query(sql);
   return r.recordset || [];
@@ -2202,6 +2321,23 @@ async function handleAsk(req, res) {
     return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });
   });
   if (!hit) {
+    // 先问知识库（题库/规则/经验说法），命中就直接答，不查库
+    const kbHits = askKb(q, 3);
+    if (kbHits.length) {
+      return sendJSON(res, 200, {
+        ok: true,
+        kind: 'kb',
+        intent: 'kb',
+        question: q,
+        title: kbHits.length > 1 ? '知识库里查到 ' + kbHits.length + ' 条' : '知识库里查到了',
+        summary: '这些来自我们收录的资料，不是实时查库；和现场不一致以现场为准。',
+        entries: kbHits,
+        suggestions: ['采购底稿抛转不了', '明细单价是 0 会怎样', '底稿没审核能不能抛转'],
+        checks: [],
+        next: [],
+        elapsedMs: Date.now() - t0
+      });
+    }
     return sendJSON(res, 200, {
       ok: true,
       intent: 'unknown',
