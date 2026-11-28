@@ -163,6 +163,11 @@ export const api = {
   clearColumn: <T = Record<string, unknown>>(body: RunPayload) => post<T>('/api/clear-column', body),
   openForm: (path: string) => post<{ ok: boolean; file: string }>('/api/open-form', { path }),
   ask: (q: string) => post<AskResponse>('/api/ask', { q }),
+  /** 主界面「可以问这些」：知识库里真有答案的题，随机给几条 */
+  kbQuestions: (limit = 8) =>
+    request<{ ok?: boolean; total?: number; items: { question: string; short: string; source: string }[] }>(
+      `/api/kb/questions?limit=${limit}`,
+    ),
 }
 
 export interface AskCheck {
@@ -173,6 +178,7 @@ export interface AskCheck {
 }
 
 export interface AskKbEntry {
+  kind?: string
   question: string
   answer: string[]
   negative: boolean

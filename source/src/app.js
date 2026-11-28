@@ -2177,7 +2177,7 @@ function loadKb() {
         question: String(e.question),
         answer: Array.isArray(e.answer) ? e.answer : e.answer ? [String(e.answer)] : [],
         negative: !!e.negative,
-        note: e.note || ''
+        note: e.note || (it.kind === 'reference' ? '参考' : '')
       });
     });
   });
@@ -2193,19 +2193,18 @@ function kbBigrams(text) {
 }
 
 function kbScore(a, b) {
-  const A = kbBigrams(a);
-  const B = kbBigrams(b);
-  if (!A.length || !B.length) return 0;
-  const setB = new Set(B);
+  const A = new Set(kbBigrams(a));
+  const B = new Set(kbBigrams(b));
+  if (!A.size || !B.size) return 0;
   let hit = 0;
-  const seen = new Set();
   A.forEach(function (g) {
-    if (setB.has(g) && !seen.has(g)) {
-      seen.add(g);
-      hit += 1;
-    }
+    if (B.has(g)) hit += 1;
   });
-  return (2 * hit) / (new Set(A).size + setB.size);
+  // 问句里的关键词有多大比例出现在资料里（coverage）+ 双向重叠（dice）
+  const coverage = hit / A.size;
+  const dice = (2 * hit) / (A.size + B.size);
+  if (coverage < 0.4) return 0;
+  return 0.65 * coverage + 0.35 * dice;
 }
 
 function askKb(q, limit) {
@@ -2216,7 +2215,7 @@ function askKb(q, limit) {
       return { doc: d, score: kbScore(q, d.question) };
     })
     .filter(function (x) {
-      return x.score >= 0.34;
+      return x.score >= 0.3;
     })
     .sort(function (a, b) {
       return b.score - a.score;
@@ -2227,7 +2226,7 @@ function askKb(q, limit) {
     const key = s.doc.question.slice(0, 30);
     if (used.has(key)) continue;
     used.add(key);
-    out.push({ question: s.doc.question, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
+    out.push({ kind: s.doc.kind, question: s.doc.question, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
     if (out.length >= (limit || 3)) break;
   }
   return out;
@@ -2236,6 +2235,33 @@ function askKb(q, limit) {
 async function readOnlyQuery(p, sql) {
   const r = await p.request().query(sql);
   return r.recordset || [];
+}
+
+function kbShort(question) {
+  const s = String(question).replace(/[（(][^）)]*[）)]/g, '').replace(/[？?。.]$/, '').trim();
+  return s.length > 16 ? s.slice(0, 16) + '…' : s;
+}
+
+/** 主界面「可以问这些」用：随机给几条知识库里真有答案的题 */
+function handleKbQuestions(req, res) {
+  const u = new URL(req.url, 'http://localhost');
+  const limit = Math.max(1, Math.min(20, Number(u.searchParams.get('limit')) || 6));
+  const kb = loadKb();
+  const pool = kb.docs.filter(function (d) {
+    return d.kind === 'exam' && d.answer && d.answer.length && d.question.length <= 46;
+  });
+  const picked = [];
+  const seen = new Set();
+  let guard = 0;
+  while (picked.length < limit && seen.size < pool.length && guard < 400) {
+    guard += 1;
+    const i = Math.floor(Math.random() * pool.length);
+    if (seen.has(i)) continue;
+    seen.add(i);
+    const d = pool[i];
+    picked.push({ question: d.question, short: kbShort(d.question), source: d.source });
+  }
+  sendJSON(res, 200, { ok: true, total: pool.length, items: picked });
 }
 
 async function askDraftThrow(p) {
@@ -2374,6 +2400,7 @@ const router = {
   '/api/cleaning/reveal': handleCleaningReveal,
   '/api/open-form': handleOpenForm,
   '/api/ask': handleAsk,
+  '/api/kb/questions': handleKbQuestions,
   '/api/run': handleRun,
   '/api/clear-column': handleClearColumn,
   '/api/databases': handleDatabases,

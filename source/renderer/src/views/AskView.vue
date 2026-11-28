@@ -94,36 +94,42 @@ function goXfill() {
   void router.push({ path: '/run', query: { doc: p.doc, tgt: p.tgt, src: p.src, val: p.val } })
 }
 
-// 示例问题池：每次进页面随机抽 3 条，别每次都看到一样的
-const SAMPLE_POOL = [
+// 示例问题：优先用知识库里**真有答案**的题，每次随机抽 3 条
+const FALLBACK_SAMPLES = [
   '采购底稿无法抛转是什么问题',
   '进货单审核不了怎么办',
   '还有哪些单据卡在未审核',
   '明细单价是 0 会怎样',
   '底稿没审核能不能抛转',
-  '销货单现销生成的收款单会自动审核吗',
-  '商品拆解单的单身仓库默认带哪个',
-  '报价单的有效日期是怎么算的',
-  '会计参数里制单权限控制到凭证类别是什么意思',
-  '计件工资信息能手工录入吗',
 ]
-const samples = ref<string[]>([])
+const samples = ref<{ label: string; text: string }[]>([])
 
 /** 题库答案里去掉「A、」这种选项前缀，直接给内容 */
 const stripPrefix = (s: string) => s.replace(/^[A-D]、\s*/, '').trim()
-/** 短的（每条不超过 14 字）合成一行说，长的逐条列 */
-function isShortAnswer(e: AskKbEntry) {
+/** 一条短答案（或参考笔记）直接一句话说；多条长的逐条列 */
+function useBig(e: AskKbEntry) {
+  if (e.answer.length === 1) return stripPrefix(e.answer[0]).length <= 80
   return e.answer.every((a) => stripPrefix(a).length <= 14)
 }
-function pickSamples() {
-  const pool = [...SAMPLE_POOL]
-  const out: string[] = []
-  while (out.length < 3 && pool.length) {
-    out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+async function pickSamples() {
+  const take = <T,>(arr: T[], n: number) => {
+    const pool = [...arr]
+    const out: T[] = []
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+    return out
   }
-  samples.value = out
+  try {
+    const r = await api.kbQuestions(10)
+    const items = (r.items || []).filter((i) => i.question)
+    if (items.length) {
+      samples.value = take(items, 3).map((i) => ({ label: i.short || i.question, text: i.question }))
+      return
+    }
+  } catch {
+    /* 知识库读不到就退回静态池 */
+  }
+  samples.value = take(FALLBACK_SAMPLES, 3).map((s) => ({ label: s, text: s }))
 }
-pickSamples()
 
 async function submit(text?: string) {
   const word = (text ?? q.value).trim()
@@ -149,6 +155,7 @@ async function submit(text?: string) {
 }
 
 onMounted(() => {
+  void pickSamples()
   const pre = String(route.query.q || '').trim()
   if (pre) void submit(pre)
 })
@@ -157,7 +164,7 @@ function reset() {
   res.value = null
   err.value = ''
   q.value = ''
-  pickSamples()
+  void pickSamples()
   void nextTick(() => inputEl.value?.focus())
 }
 </script>
@@ -186,7 +193,7 @@ function reset() {
       </div>
 
       <div v-if="!res" class="chips">
-        <button v-for="s in samples" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
+        <button v-for="s in samples" :key="s.text" class="chip" @click="submit(s.text)">{{ s.label }}</button>
       </div>
 
       <div v-if="plan" class="card plan">
@@ -216,12 +223,12 @@ function reset() {
 
         <div v-if="res.kind === 'kb' && res.entries?.length" class="kbList">
           <div v-for="(e, i) in res.entries" :key="i" class="card">
-            <p v-if="!e.negative && isShortAnswer(e)" class="kbAns">{{ e.answer.map(stripPrefix).join('、') }}</p>
+            <p v-if="!e.negative && useBig(e)" class="kbAns">{{ e.answer.map(stripPrefix).join('、') }}</p>
             <ul v-else class="kansBig">
               <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
             </ul>
             <p class="ksrc">
-              <span v-if="e.negative">问的是「哪个不正确」，上面是正确做法 · </span>{{ e.question }} · {{ e.source }}
+              <span v-if="e.note" class="ktag">{{ e.note }}</span><span v-if="e.negative">问的是「哪个不正确」，上面是正确做法 · </span><span v-if="e.kind === 'exam'">{{ e.question }} · </span>{{ e.source }}
             </p>
           </div>
         </div>
@@ -501,6 +508,15 @@ function reset() {
   font-size: var(--fs-body);
   color: var(--ink-1);
   line-height: 1.8;
+}
+.ktag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(28, 27, 25, 0.06);
+  font-size: 11px;
+  color: var(--ink-3);
 }
 .ksrc {
   margin: 0;
