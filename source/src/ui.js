@@ -323,6 +323,14 @@ if ($null -ne $leaf) {
   $leaf = Find-Leaf $doc $code $want
   if ($null -ne $leaf) { $r = Get-RectOf $leaf }
 }
+$act = ''
+try { $act = [string]$env:NB_UI_ACTION } catch { }
+if ($act -eq 'open') {
+  try { $leaf.click() } catch { try { $leaf.parentNode.click() } catch { } }
+  Start-Sleep -Milliseconds 3200
+  $leaf = Find-Leaf ([NBLocate]::GetDoc($menu)) $code $want
+  if ($null -ne $leaf) { $r = Get-RectOf $leaf }
+}
 $W = $w1.Right - $w1.Left; $H = $w1.Bottom - $w1.Top
 if ($r.w -le 0) { Write-Output '{"ok":false,"error":"这个菜单在更深的层级，程序没能自动展开；请先在易助左侧菜单手动点开它所在的分组，再点一次「在易助里标出来」"}'; exit 0 }
 if ($r.t -lt 0 -or $r.t -gt $H) { Write-Output '{"ok":false,"error":"菜单项在可视区外，截图框不住；请先把易助窗口最大化或滚动左侧菜单后再试"}'; exit 0 }
@@ -412,7 +420,7 @@ module.exports = function createUi({ runPS, baseDir }) {
   const zoomFile = path.join(shotDir, 'tpa-locate-zoom.png');
 
   /** L1 增强：按程序代号在易助左侧菜单里定位（必要时自动展开），截图并把位置用红框标出来 */
-  async function locate(code, name) {
+  async function locate(code, name, action) {
     const key = String(code || '').trim().toUpperCase();
     const want = String(name || '').trim();
     if (!/^[A-Z0-9]{4,12}$/.test(key) && !want) {
@@ -427,6 +435,7 @@ module.exports = function createUi({ runPS, baseDir }) {
     } catch (_) {}
     const script =
       '$env:NB_UI_LOCATE = ' + "'" + locateFile.replace(/'/g, "''") + "'\n" +
+      "$env:NB_UI_ACTION = '" + String(action || '') + "'\n" +
       '$env:NB_UI_ZOOM = ' + "'" + zoomFile.replace(/'/g, "''") + "'\n" +
       LOCATE_PS.replace('__CODE__', key).replace('__NAME__', want);
     const r = await runPS(script, 60000);
@@ -472,8 +481,21 @@ module.exports = function createUi({ runPS, baseDir }) {
         return res.end(buf);
       }
       if (u.pathname.endsWith('/locate')) {
-        const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '');
+        const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '', '');
         return sendJSON(res, 200, out);
+      }
+      if (u.pathname.endsWith('/open')) {
+        const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '', 'open');
+        return sendJSON(res, 200, out);
+      }
+      if (u.pathname.endsWith('/open.png')) {
+        if (!fs.existsSync(locateFile)) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          return res.end('还没有截图');
+        }
+        const buf = fs.readFileSync(locateFile);
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        return res.end(buf);
       }
       if (u.pathname.endsWith('/shot.png')) {
         if (!fs.existsSync(shotFile)) {

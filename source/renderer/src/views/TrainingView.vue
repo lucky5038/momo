@@ -52,6 +52,35 @@ const marking = ref(false)
 const markUrl = ref('')
 const markFull = ref('')
 const markMsg = ref('')
+const opening = ref(false)
+const openUrl = ref('')
+const openMsg = ref('')
+
+/** 乙：直接让易助把这张单打开（只点菜单，不改任何数据） */
+async function openDoc() {
+  const code = codeOf(doc.value?.menu || '')
+  const name = selectedName.value || ''
+  if (!code && !name) {
+    openMsg.value = '这个单据没有程序代号，也拿不到名称，开不了'
+    return
+  }
+  opening.value = true
+  openMsg.value = ''
+  openUrl.value = ''
+  try {
+    const r = await api.uiOpen(code, name)
+    if (r.ok && r.url) {
+      openUrl.value = r.url
+      openMsg.value = `已打开「${r.name || code || name}」`
+    } else {
+      openMsg.value = r.error || '没打开，先把易助主界面打开'
+    }
+  } catch (e) {
+    openMsg.value = errorMessage(e)
+  } finally {
+    opening.value = false
+  }
+}
 
 function codeOf(text: string): string {
   const m = /[（(]([A-Z0-9]{4,12})[)）]/.exec(text || '')
@@ -173,9 +202,14 @@ function pick(key: string) {
               <button class="btn ghost small" type="button" :disabled="marking" @click="markDoc">
                 {{ marking ? '定位中…' : '在易助里标出来' }}
               </button>
+              <button class="btn small" type="button" :disabled="opening" @click="openDoc">
+                {{ opening ? '正在打开…' : '打开这张单' }}
+              </button>
               <span v-if="markMsg" class="sub">{{ markMsg }}</span>
             </div>
             <ImageZoom v-if="markUrl" class="markshot" :src="markUrl" alt="该菜单在易助里的位置" />
+            <span v-if="openMsg" class="sub">{{ openMsg }}</span>
+            <ImageZoom v-if="openUrl" class="markshot" :src="openUrl" alt="在易助里打开的单据" />
             <a v-if="markFull" class="sub linkish" :href="markFull" target="_blank" rel="noreferrer">看整屏截图</a>
           </div>
           <div v-if="doc.actions && doc.actions.length" class="q">

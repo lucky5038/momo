@@ -199,6 +199,10 @@ export const api = {
   // 界面取证（L1）：截当前易助窗口，给诊断结论配证据
   uiCapture: () =>
     post<{ ok: boolean; title?: string; w?: number; h?: number; url?: string; error?: string }>('/api/ui/capture', {}),
+  uiOpen: (code: string, name = '') =>
+    request<{ ok: boolean; code?: string; name?: string; rect?: number[]; url?: string; error?: string }>(
+      '/api/ui/open?code=' + encodeURIComponent(code) + '&name=' + encodeURIComponent(name),
+    ),
   uiLocate: (code: string, name = '') =>
     request<{ ok: boolean; code?: string; name?: string; rect?: number[]; url?: string; urlZoom?: string; error?: string }>(
       '/api/ui/locate?code=' + encodeURIComponent(code) + '&name=' + encodeURIComponent(name),
