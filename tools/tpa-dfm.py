@@ -1,20 +1,21 @@
 # -*- coding: utf-8 -*-
-"""从易助的 DLL 里把 Delphi 二进制窗体资源(TPF0)解析出来。
+"""从易助的 DLL 里解析 Delphi 二进制窗体资源（TPF0），拿到「标签文字 + 控件坐标」。
 
-用途：易助的标签(TLabel)不是独立窗口、没有句柄，取不到文字和坐标，
-所以改从窗体资源里读「标签写了什么 + 在设计期放在哪」，
-再配合运行时的窗体位置换算成屏幕坐标，给培训页画字段级红框。
+为什么需要它：易助的字段名（如「客户单号」）是 TLabel 自己画出来的，
+没有窗口句柄、也读不到文字；只有从窗体资源里才能知道「这个标签写的是什么、
+放在哪个坐标」，再结合运行时的窗体位置换算成屏幕坐标，做出「按名字圈字段」。
 
 用法：
-    python tpa-dfm.py <dll 路径>            # 打印解析到的组件树
-    python tpa-dfm.py <dll 路径> --json out.json
+    python tpa-dfm.py <dll>              # 打印解析出的组件树
+    python tpa-dfm.py <dll> --json out   # 导出 {form, labels, controls, pairs}
+    python tpa-dfm.py <dll> --pairs      # 只打印「标签 -> 输入框」配对结果
 """
 
 import json
 import struct
 import sys
 
-# DFM 二进制值类型
+# Delphi TValueType 的真实顺序（顺序错一个就全线错位）
 VA_NULL = 0
 VA_LIST = 1
 VA_INT8 = 2
@@ -28,14 +29,23 @@ VA_TRUE = 9
 VA_BINARY = 10
 VA_SET = 11
 VA_LSTRING = 12
-VA_COLLECTION = 13
-VA_SINGLE = 14
-VA_CURRENCY = 15
-VA_DATE = 16
-VA_WSTRING = 17
-VA_INT64 = 17
-VA_UTF16_LEN32 = 18   # 0x12：Int32 长度 + UTF-16LE 字符（易助标题就是这种）
-VA_DOUBLE = 19
+VA_NIL = 13
+VA_COLLECTION = 14
+VA_SINGLE = 15
+VA_CURRENCY = 16
+VA_DATE = 17
+VA_WSTRING = 18
+VA_INT64 = 19
+VA_UTF8STRING = 20
+VA_DOUBLE = 21
+
+INPUT_CLASSES = {
+    'TurDBEdit', 'TurDBButtonEdit', 'TurDBLookupButtonEdit', 'TurDBLookupComboDlg',
+    'TurDBLookupComboBox', 'TwwDBComboBox', 'TDcDBComboBox', 'TurDBMemo', 'TurDBRichEdit',
+    'TMaskEdit', 'TEdit', 'TDBEdit', 'TDBComboBox', 'TComboBox', 'TCheckBox', 'TDBCheckBox',
+}
+READONLY_CLASSES = {'TurDBText', 'TDBText', 'TLabel2', 'TurLabel'}
+LABEL_CLASSES = {'TLabel', 'TcxLabel', 'TRzLabel', 'TStaticText', 'TurLabel'}
 
 
 class Reader:
@@ -46,10 +56,13 @@ class Reader:
     def eof(self):
         return self.p >= len(self.b)
 
-    def byte(self):
+    def u8(self):
         v = self.b[self.p]
         self.p += 1
         return v
+
+    def peek(self):
+        return self.b[self.p] if self.p < len(self.b) else -1
 
     def take(self, n):
         v = self.b[self.p:self.p + n]
@@ -57,62 +70,65 @@ class Reader:
         return v
 
     def short_str(self):
-        n = self.byte()
-        raw = self.take(n)
-        return raw.decode('gbk', 'replace')
+        """ReadStr：1 字节长度 + UTF-8（Delphi 2009+）"""
+        n = self.u8()
+        if n == 0:
+            return ''
+        return self.take(n).decode('utf-8', 'replace')
 
-    def utf8_str(self):
-        n = self.byte()
-        if n == 0xFF:
-            n = struct.unpack('<I', self.take(4))[0]
-        raw = self.take(n)
-        return raw.decode('utf-8', 'replace')
+    def long_str(self):
+        n = struct.unpack('<i', self.take(4))[0]
+        if n <= 0:
+            return ''
+        return self.take(n).decode('utf-8', 'replace')
 
 
-def read_value(r):
-    t = r.byte()
-    if t in (VA_NULL,):
+def read_value(r, depth=0):
+    if depth > 24:
+        raise ValueError('嵌套过深')
+    t = r.u8()
+    if t == VA_NULL:
         return None
-    if t in (VA_INT8,):
-        return r.byte()
-    if t in (VA_INT16,):
+    if t == VA_INT8:
+        return r.u8()
+    if t == VA_INT16:
         return struct.unpack('<h', r.take(2))[0]
-    if t in (VA_INT32,):
+    if t == VA_INT32:
         return struct.unpack('<i', r.take(4))[0]
-    if t == VA_STRING:
-        return r.short_str()
-    if t == VA_LSTRING:
-        return r.utf8_str()
-    if t == VA_WSTRING:
-        n = r.byte()
-        raw = r.take(n * 2)
-        return raw.decode('utf-16-le', 'replace')
-    if t == VA_UTF16_LEN32:
-        n = struct.unpack('<i', r.take(4))[0]
-        raw = r.take(n * 2)
-        return raw.decode('utf-16-le', 'replace')
     if t == VA_INT64:
         return struct.unpack('<q', r.take(8))[0]
+    if t == VA_EXTENDED:
+        raw = r.take(10)          # 10 字节，必须整段吃掉
+        return struct.unpack('<d', raw[:8])[0]
+    if t == VA_SINGLE:
+        return struct.unpack('<f', r.take(4))[0]
     if t == VA_DOUBLE:
         return struct.unpack('<d', r.take(8))[0]
+    if t == VA_CURRENCY:
+        return struct.unpack('<q', r.take(8))[0] / 10000.0
+    if t == VA_DATE:
+        return struct.unpack('<d', r.take(8))[0]
+    if t == VA_STRING:
+        return r.short_str()
+    if t == VA_LSTRING or t == VA_UTF8STRING:
+        return r.long_str()
+    if t == VA_WSTRING:
+        n = struct.unpack('<i', r.take(4))[0]
+        if n <= 0:
+            return ''
+        return r.take(n * 2).decode('utf-16-le', 'replace')
     if t == VA_IDENT:
         return r.short_str()
     if t == VA_FALSE:
         return False
     if t == VA_TRUE:
         return True
-    if t == VA_EXTENDED:
-        raw = r.take(10)  # 10 字节 Extended，必须整段吃掉，否则后面全错位
-        return struct.unpack('<d', raw[:8])[0]
-    if t == VA_SINGLE:
-        return struct.unpack('<f', r.take(4))[0]
-    if t == VA_CURRENCY:
-        return struct.unpack('<q', r.take(8))[0] / 10000.0
-    if t == VA_DATE:
-        return struct.unpack('<d', r.take(8))[0]
+    if t == VA_NIL:
+        return None
     if t == VA_BINARY:
-        n = struct.unpack('<I', r.take(4))[0]
-        return {'bin': n}
+        n = struct.unpack('<i', r.take(4))[0]
+        r.take(n)
+        return {'binary': n}
     if t == VA_SET:
         out = []
         while True:
@@ -123,69 +139,86 @@ def read_value(r):
     if t == VA_LIST:
         out = []
         while True:
-            v = read_value(r)
+            v = read_value(r, depth + 1)
             out.append(v)
-            if r.b[r.p] == VA_NULL:
-                r.p += 1
+            if r.peek() == VA_NULL:
+                r.u8()
                 break
         return out
     if t == VA_COLLECTION:
         out = []
         while True:
-            if r.b[r.p] != 0x01:  # vaList 起始
+            b = r.peek()
+            if b in (VA_NULL, -1):
+                if b == VA_NULL:
+                    r.u8()
                 break
-            r.p += 1
+            r.u8()                     # 每项前面有个 1 字节标记
             item = {}
             while True:
                 name = r.short_str()
                 if not name:
                     break
-                item[name] = read_value(r)
+                item[name] = read_value(r, depth + 1)
             out.append(item)
-            if r.b[r.p] == VA_NULL:
-                r.p += 1
-                break
         return out
-    raise ValueError('unknown value type %d at %d' % (t, r.p))
+    raise ValueError('未知值类型 %d（偏移 %d）' % (t, r.p))
 
 
-def read_component(r):
-    comp = {'class': '', 'name': '', 'props': {}, 'children': []}
-    first = r.byte()
-    flags = 0
-    if (first & 0xF0) == 0xF0:
-        flags = first & 0x0F
-        comp['class'] = r.short_str()
-    else:
-        n = first
-        comp['class'] = r.take(n).decode('gbk', 'replace')
-    if flags & 0x02:  # ffChildPos
-        r.take(4)
-    comp['name'] = r.short_str()
+def read_prefix(r, is_root=False):
+    """组件前缀：0xF? 表示带 flags；否则这一字节就是类名长度（老式写法没有前缀）。
+
+    返回 (flags, 是否已消费类名长度)。实现上让调用方决定：这里只返回 flags，
+    并把「当前字节若是类名长度则回退」的信息通过 peek 约定处理。
+    """
+    b = r.peek()
+    if b == -1:
+        return None
+    if (b & 0xF0) == 0xF0:
+        r.u8()
+        return b & 0x0F
+    if b == 0:
+        if is_root:
+            r.u8()
+            return None
+        return None
+    return 0
+
+
+def read_body(r, flags=0):
+    if flags and (flags & 0x02):          # ffChildPos：写的是一个「值」，不是固定 4 字节
+        read_value(r)
+    comp = {'class': r.short_str(), 'name': r.short_str(), 'props': {}, 'children': []}
     while True:
+        if r.peek() == 0:
+            r.u8()
+            break
         prop = r.short_str()
         if not prop:
             break
         comp['props'][prop] = read_value(r)
-    # 子对象列表：有的资源前面有 vaList(0x01) 标记，有的没有，统一按「遇到 0 结束」处理
-    while not r.eof():
-        b = r.b[r.p]
-        if b == VA_LIST:
-            r.p += 1
-            continue
-        if b == VA_NULL:
-            r.p += 1
+    while True:
+        b = r.peek()
+        if b == 0 or b == -1:
+            if b == 0:
+                r.u8()
             break
-        if (b & 0xF0) == 0xF0 or 2 <= b <= 60:
-            comp['children'].append(read_component(r))
-            continue
-        break
+        flags2 = read_prefix(r)
+        if flags2 is None:
+            break
+        comp['children'].append(read_body(r, flags2))
     return comp
 
 
+def read_component(r, is_root=False):
+    flags = read_prefix(r, is_root=is_root)
+    if flags is None and not is_root:
+        return None
+    return read_body(r, flags or 0)
+
 def parse(buf):
-    """在整份文件里找所有 TPF0 资源（DLL 里是 RT_RCDATA，不在偏移 0）。"""
-    roots = []
+    """DLL 里的窗体资源是 RT_RCDATA，TPF0 不一定在偏移 0，逐个找。"""
+    forms = []
     pos = 0
     while True:
         j = buf.find(b'TPF0', pos)
@@ -193,32 +226,84 @@ def parse(buf):
             break
         pos = j + 4
         r = Reader(buf, j + 4)
-        while not r.eof():
-            try:
-                roots.append(read_component(r))
-            except Exception:
-                break
-    return roots
+        try:
+            root = read_component(r, is_root=True)
+        except Exception as exc:      # noqa: BLE001
+            continue
+        if root and root['class']:
+            forms.append(root)
+    return forms
 
 
-def walk(comp, depth=0, out=None):
+CONTAINERS = ('Tfrm', 'TPanel', 'TTabSheet', 'TGroupBox', 'TRadioGroup', 'TScrollBox', 'TPageControl')
+
+
+def walk(comp, depth=0, out=None, ox=0, oy=0):
+    """把相对父容器的坐标累加成窗体坐标（子控件的 Left/Top 是相对父容器的）。"""
     if out is None:
         out = []
-    cap = comp['props'].get('Caption')
+    p = comp['props']
+    cap = p.get('Caption')
+    txt = p.get('Text')
+    left = p.get('Left') or 0
+    top = p.get('Top') or 0
+    ax, ay = ox + left, oy + top
     out.append({
         'depth': depth,
         'class': comp['class'],
         'name': comp['name'],
         'caption': cap if isinstance(cap, str) else '',
-        'left': comp['props'].get('Left'),
-        'top': comp['props'].get('Top'),
-        'width': comp['props'].get('Width'),
-        'height': comp['props'].get('Height'),
-        'text': comp['props'].get('Text') if isinstance(comp['props'].get('Text'), str) else '',
+        'text': txt if isinstance(txt, str) else '',
+        'left': left,
+        'top': top,
+        'ax': ax,
+        'ay': ay,
+        'width': p.get('Width'),
+        'height': p.get('Height'),
+        'visible': p.get('Visible', True),
     })
+    is_container = comp['class'].startswith(CONTAINERS)
     for c in comp['children']:
-        walk(c, depth + 1, out)
+        walk(c, depth + 1, out, ax if is_container else ox, ay if is_container else oy)
     return out
+
+
+def build_pairs(items):
+    """给每个输入框找最近的标签：优先「左侧同一行」，其次「正上方」。"""
+    labels = [i for i in items
+              if i['class'] in LABEL_CLASSES and (i['caption'] or i['text'])]
+    for i in labels:
+        i['label'] = (i['caption'] or i['text']).strip().rstrip('：:')
+    inputs = [i for i in items if i['class'] in INPUT_CLASSES]
+    pairs = []
+    for inp in inputs:
+        bx, by = inp['ax'], inp['ay']
+        bw, bh = inp['width'] or 0, inp['height'] or 0
+        best = None
+        for lb in labels:
+            lx, ly = lb['ax'], lb['ay']
+            lw, lh = lb['width'] or 0, lb['height'] or 0
+            row_overlap = min(by + bh, ly + lh) - max(by, ly)
+            same_row = row_overlap > min(bh, lh) * 0.5
+            if same_row and lx + lw <= bx + 4:
+                dist = bx - (lx + lw)
+                score = dist
+            elif lx <= bx + bw and lx + lw >= bx and ly + lh <= by + 4:
+                score = (by - (ly + lh)) + abs(lx - bx) * 0.5
+            else:
+                continue
+            if score < 0:
+                continue
+            if best is None or score < best[0]:
+                best = (score, lb)
+        pairs.append({
+            'label': best[1]['label'] if best else '',
+            'class': inp['class'],
+            'name': inp['name'],
+            'x': bx, 'y': by, 'w': bw, 'h': bh,
+            'distance': round(best[0], 1) if best else None,
+        })
+    return pairs
 
 
 def main():
@@ -227,24 +312,40 @@ def main():
         return
     path = sys.argv[1]
     buf = open(path, 'rb').read()
-    roots = parse(buf)
-    if not roots:
+    forms = parse(buf)
+    if not forms:
         print('没找到 TPF0 资源')
         return
-    flat = []
-    for root in roots:
-        walk(root, 0, flat)
+
+    out_forms = []
+    for root in forms:
+        items = walk(root)
+        pairs = build_pairs(items)
+        out_forms.append({'form': root['name'], 'class': root['class'], 'items': items, 'pairs': pairs})
+
     if '--json' in sys.argv:
         out = sys.argv[sys.argv.index('--json') + 1]
         with open(out, 'w', encoding='utf-8') as f:
-            json.dump(flat, f, ensure_ascii=False, indent=1)
-        print('wrote %s (%d items)' % (out, len(flat)))
+            json.dump(out_forms, f, ensure_ascii=False, indent=1)
+        print('wrote %s (%d forms)' % (out, len(out_forms)))
         return
-    for it in flat:
-        cap = it['caption'] or it['text']
-        print('%s%-22s %-16s (%s,%s) %sx%s %s' % (
-            '  ' * it['depth'], it['class'], it['name'],
-            it['left'], it['top'], it['width'], it['height'], cap[:20]))
+
+    if '--pairs' in sys.argv:
+        for form in out_forms:
+            print('== %s (%s) 输入控件 %d 个' % (form['form'], form['class'], len(form['pairs'])))
+            for pr in form['pairs']:
+                print('   %-14s %-12s %-20s (%s,%s) %sx%s' % (
+                    pr['label'] or '(无标签)', pr['class'], pr['name'],
+                    pr['x'], pr['y'], pr['w'], pr['h']))
+        return
+
+    for form in out_forms:
+        print('== %s (%s)' % (form['form'], form['class']))
+        for it in form['items']:
+            cap = it['caption'] or it['text']
+            print('%s%-24s %-18s @(%s,%s) %sx%s %s' % (
+                '  ' * it['depth'], it['class'], it['name'],
+                it['ax'], it['ay'], it['width'], it['height'], (cap or '')[:24]))
 
 
 if __name__ == '__main__':

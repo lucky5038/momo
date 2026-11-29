@@ -2,6 +2,8 @@
 // 界面取证（L1）：把易助窗口截一张图，作为诊断结论的"证据"
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { execFileSync } = require('child_process');
 
 const SHOT_PS = `
 $ErrorActionPreference = 'Stop'
@@ -168,6 +170,118 @@ $bmp.Dispose()
   readonly = @($boxes | Where-Object { $_.kind -eq 'ro' }).Count
 } | ConvertTo-Json -Compress
 `;
+const RECTS_PS = `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class NBRects {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder s, int c);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder s, int c);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+  public struct RECT { public int Left, Top, Right, Bottom; }
+  public struct POINT { public int X, Y; }
+  public static string Cls(IntPtr h) { var sb = new StringBuilder(256); GetClassNameW(h, sb, 256); return sb.ToString(); }
+  public static string Txt(IntPtr h) { var sb = new StringBuilder(512); GetWindowTextW(h, sb, 512); return sb.ToString(); }
+  public static IntPtr MainWin() {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => { if (Cls(h) == "DCMS_TPAMain") { found = h; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
+}
+"@
+$main = [NBRects]::MainWin()
+if ($main -eq [IntPtr]::Zero) { Write-Output '{"ok":false,"error":"没找到易助主窗口"}'; exit 0 }
+$want = ('Tfrm' + $env:NB_UI_FORM)
+$form = [IntPtr]::Zero
+[NBRects]::EnumChildWindows($main, { param($h, $l); if ([NBRects]::Cls($h) -ieq $want -and [NBRects]::IsWindowVisible($h)) { $script:form = $h; return $false }; return $true }, [IntPtr]::Zero) | Out-Null
+if ($form -eq [IntPtr]::Zero) { Write-Output '{"ok":false,"error":"没找到这张单据的窗口，请先点「打开这张单」"}'; exit 0 }
+[void][NBRects]::SetForegroundWindow($main)
+[void][NBRects]::BringWindowToTop($form)
+[void][NBRects]::SendMessage($form, 0x0007, [IntPtr]::Zero, [IntPtr]::Zero)
+Start-Sleep -Milliseconds 500
+$pt = New-Object NBRects+POINT
+[void][NBRects]::ClientToScreen($form, [ref]$pt)
+$list = New-Object System.Collections.ArrayList
+[NBRects]::EnumChildWindows($form, {
+  param($h, $l)
+  if (-not [NBRects]::IsWindowVisible($h)) { return $true }
+  $r = New-Object NBRects+RECT
+  [void][NBRects]::GetWindowRect($h, [ref]$r)
+  $w = $r.Right - $r.Left; $hh = $r.Bottom - $r.Top
+  if ($w -lt 8 -or $hh -lt 8) { return $true }
+  [void]$list.Add([pscustomobject]@{ cls = [NBRects]::Cls($h); x = $r.Left; y = $r.Top; w = $w; h = $hh })
+  return $true
+}, [IntPtr]::Zero) | Out-Null
+[pscustomobject]@{
+  ok = $true
+  form = [NBRects]::Txt($form)
+  ox = $pt.X
+  oy = $pt.Y
+  controls = $list
+} | ConvertTo-Json -Compress -Depth 5
+`;
+
+const DRAW_PS = `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class NBDraw {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder s, int c);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+  public struct RECT { public int Left, Top, Right, Bottom; }
+  public static string Cls(IntPtr h) { var sb = new StringBuilder(256); GetClassNameW(h, sb, 256); return sb.ToString(); }
+  public static IntPtr MainWin() {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => { if (Cls(h) == "DCMS_TPAMain") { found = h; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
+}
+"@
+$main = [NBDraw]::MainWin()
+if ($main -eq [IntPtr]::Zero) { Write-Output '{"ok":false,"error":"没找到易助主窗口"}'; exit 0 }
+$mr = New-Object NBDraw+RECT
+[void][NBDraw]::GetWindowRect($main, [ref]$mr)
+$W = $mr.Right - $mr.Left; $H = $mr.Bottom - $mr.Top
+$bmp = New-Object System.Drawing.Bitmap $W, $H
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$hdc = $g.GetHdc()
+[void][NBDraw]::PrintWindow($main, $hdc, 2)
+$g.ReleaseHdc($hdc)
+$rects = Get-Content -Raw -Encoding UTF8 $env:NB_UI_RECTS | ConvertFrom-Json
+$pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(220, 60, 60)), 3
+$font = New-Object System.Drawing.Font 'Microsoft YaHei', 11, ([System.Drawing.FontStyle]::Bold)
+$brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(200, 30, 30))
+$n = 0
+foreach ($r in $rects) {
+  $x = [int]$r.x - $mr.Left; $y = [int]$r.y - $mr.Top
+  $g.DrawRectangle($pen, $x, $y, [int]$r.w, [int]$r.h)
+  if ($r.label) { $g.DrawString([string]$r.label, $font, $brush, [float]($x), [float]($y - 18)) }
+  $n++
+}
+$pen.Dispose(); $font.Dispose(); $brush.Dispose(); $g.Dispose()
+$bmp.Save($env:NB_UI_FIELDIMG, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+[pscustomobject]@{ ok = $true; count = $n } | ConvertTo-Json -Compress
+`;
+
 const LOCATE_PS = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -525,6 +639,7 @@ module.exports = function createUi({ runPS, baseDir }) {
 
   const locateFile = path.join(shotDir, 'tpa-locate.png');
   const fieldsFile = path.join(shotDir, 'tpa-fields.png');
+  const fieldFile = path.join(shotDir, 'tpa-field.png');
   const zoomFile = path.join(shotDir, 'tpa-locate-zoom.png');
 
   /** 把当前打开的单据里所有输入框/只读字段用框标出来（字段级定位的第一层） */
@@ -614,6 +729,24 @@ module.exports = function createUi({ runPS, baseDir }) {
         const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '', '');
         return sendJSON(res, 200, out);
       }
+      if (u.pathname.endsWith('/fieldlist')) {
+        const code = u.searchParams.get('code') || '';
+        const list = dfmFields(code).map((f) => f.label);
+        return sendJSON(res, 200, { ok: true, code, count: list.length, labels: list });
+      }
+      if (u.pathname.endsWith('/field')) {
+        const out = await fieldMark(u.searchParams.get('code') || '', u.searchParams.get('label') || '');
+        return sendJSON(res, 200, out);
+      }
+      if (u.pathname.endsWith('/field.png')) {
+        if (!fs.existsSync(fieldFile)) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          return res.end('还没有字段图');
+        }
+        const buf = fs.readFileSync(fieldFile);
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        return res.end(buf);
+      }
       if (u.pathname.endsWith('/fields')) {
         const out = await fields(u.searchParams.get('code') || '');
         return sendJSON(res, 200, out);
@@ -656,5 +789,166 @@ module.exports = function createUi({ runPS, baseDir }) {
     }
   }
 
-  return { handle, capture, locate, fields, shotFile, locateFile, zoomFile, fieldsFile };
+  // ==== 字段级：从 DFM 拿「字段名 + 设计期坐标」，再和运行时控件按尺寸+相对位置配对 ====
+  const formsDir = path.join(baseDir, 'kb', 'forms');
+  const tpaBin = path.join(process.env.NB_TPA_DIR || 'D:\\TPA', 'bin');
+  const PY_CANDS = [
+    process.env.NB_PYTHON,
+    'C:\\Users\\DX03\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe',
+    'python',
+  ];
+  function pyExePath() {
+    for (const c of PY_CANDS) {
+      if (!c) continue;
+      if (c === 'python') return c;
+      if (fs.existsSync(c)) return c;
+    }
+    return 'python';
+  }
+
+  function dllFor(code) {
+    try {
+      const want = code.toUpperCase();
+      const hit = fs
+        .readdirSync(tpaBin)
+        .find((f) => f.toLowerCase().endsWith('.dll') && f.slice(0, -4).toUpperCase() === want);
+      return hit ? path.join(tpaBin, hit) : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /** 返回该单据的字段表：[{name, cls, label, x, y, w, h}]（坐标是窗体客户区坐标） */
+  let lastDfmError = '';
+
+  function dfmFields(code) {
+    const key = code.toUpperCase();
+    try {
+      fs.mkdirSync(formsDir, { recursive: true });
+    } catch (_) {}
+    const file = path.join(formsDir, key + '.json');
+    if (fs.existsSync(file)) {
+      try {
+        return JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (_) {}
+    }
+    const dll = dllFor(code);
+    if (!dll) return [];
+    const tmp = path.join(os.tmpdir(), 'nb-dfm-' + key + '.json');
+    try {
+      execFileSync(pyExePath(), [path.join(__dirname, '..', '..', 'tools', 'tpa-dfm.py'), dll, '--json', tmp], {
+        timeout: 90000,
+        windowsHide: true,
+      });
+      const forms = JSON.parse(fs.readFileSync(tmp, 'utf8'));
+      const want = ('tfrm' + code).toLowerCase();
+      const form =
+        forms.find((f) => String(f.class || '').toLowerCase() === want) ||
+        forms.find((f) => String(f.class || '').toLowerCase().includes(code.toLowerCase()));
+      if (!form) return [];
+      const fields = (form.items || [])
+        .filter(
+          (it) =>
+            String(it.caption || '').trim() &&
+            typeof it.width === 'number' &&
+            it.width >= 8 &&
+            typeof it.height === 'number' &&
+            it.height >= 8,
+        )
+        .map((it) => ({
+          name: it.name,
+          cls: it.class,
+          label: String(it.caption).trim(),
+          x: it.ax,
+          y: it.ay,
+          w: it.width,
+          h: it.height,
+        }));
+      fs.writeFileSync(file, JSON.stringify(fields, null, 1), 'utf8');
+      return fields;
+    } catch (e) {
+      lastDfmError = String((e && e.message) || e);
+      return [];
+    }
+  }
+
+  /** 按字段名（或字段名的一部分）在单据里圈出来 */
+  async function fieldMark(code, label) {
+    const fields = dfmFields(code);
+    if (!fields.length) {
+      return { ok: false, error: '这个单据还没解析出字段表：' + (lastDfmError || 'DLL 里没找到窗体资源') };
+    }
+    const script = '$env:NB_UI_FORM = ' + "'" + String(code).toUpperCase() + "'\n" + RECTS_PS;
+    const r = await runPS(script, 60000);
+    const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
+    let info;
+    try {
+      info = JSON.parse(line);
+    } catch (_) {
+      return { ok: false, error: line || r.stderr || '读控件失败' };
+    }
+    if (!info.ok) return info;
+    const ctrls = info.controls || [];
+    const want = String(label || '').trim();
+    // 关键：易助的窗体是「对齐面板」布局，设计期坐标在运行时对不上，
+    // 但同一类、同样宽高的控件分组后，彼此的上下/左右顺序是不变的 —— 按顺序配对。
+    const keyOf = (cls, w, h) => String(cls).toLowerCase() + '|' + Math.round(w) + 'x' + Math.round(h);
+    const byKeyRun = new Map();
+    ctrls.forEach((c) => {
+      const k = keyOf(c.cls, c.w, c.h);
+      if (!byKeyRun.has(k)) byKeyRun.set(k, []);
+      byKeyRun.get(k).push(c);
+    });
+    const byKeyDfm = new Map();
+    fields.forEach((f) => {
+      const k = keyOf(f.cls, f.w, f.h);
+      if (!byKeyDfm.has(k)) byKeyDfm.set(k, []);
+      byKeyDfm.get(k).push(f);
+    });
+    const mapping = [];
+    for (const [k, dfs] of byKeyDfm) {
+      const runs = byKeyRun.get(k) || [];
+      if (!runs.length || runs.length !== dfs.length) continue;   // 数量不一致就不猜
+      const d = dfs.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+      const r2 = runs
+        .slice()
+        .sort((a, b) => a.y - b.y || a.x - b.x);
+      for (let i = 0; i < d.length; i++) {
+        mapping.push({ label: d[i].label, name: d[i].name, cls: d[i].cls, x: r2[i].x, y: r2[i].y, w: r2[i].w, h: r2[i].h });
+      }
+    }
+    const matched = want
+      ? mapping.filter((m) => m.label === want).concat(mapping.filter((m) => m.label !== want && m.label.includes(want)))
+      : mapping;
+    if (!matched.length) {
+      return {
+        ok: false,
+        error: '没对上（这张单的控件数量和设计期不一致，可能被改过或不在当前页）',
+        pairs: mapping.length,
+        candidates: fields.slice(0, 30).map((f) => f.label),
+      };
+    }
+    try {
+      fs.mkdirSync(shotDir, { recursive: true });
+    } catch (_) {}
+    const rectFile = path.join(shotDir, 'field-rects.json');
+    fs.writeFileSync(rectFile, JSON.stringify(matched), 'utf8');
+    const draw = await runPS(
+      '$env:NB_UI_RECTS = ' + "'" + rectFile.replace(/'/g, "''") + "'\n" +
+        '$env:NB_UI_FIELDIMG = ' + "'" + fieldFile.replace(/'/g, "''") + "'\n" +
+        DRAW_PS,
+      60000,
+    );
+    const dline = (draw.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
+    let dinfo = {};
+    try {
+      dinfo = JSON.parse(dline);
+    } catch (_) {
+      dinfo = { ok: false, error: dline || draw.stderr || '画框失败' };
+    }
+    if (!dinfo.ok) return dinfo;
+    return { ok: true, label: want, matched, count: dinfo.count, url: '/api/ui/field.png?t=' + Date.now() };
+  }
+
+  return { handle, capture, locate, fields, fieldMark, shotFile, locateFile, zoomFile, fieldsFile, fieldFile };
 };

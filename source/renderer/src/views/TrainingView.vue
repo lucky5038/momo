@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { TRAIN_MODULES, type TrainModule, type TrainNode, type TrainForm } from '../config/training'
 import { api } from '../api/client'
 import { toast } from '../lib/toast'
@@ -112,14 +112,69 @@ async function markDoc() {
     marking.value = false
   }
 }
+/** 字段级：先把这张单的字段名列表拉下来，再按名字圈 */
+const fieldLabels = ref<string[]>([])
+const fieldPick = ref('')
+const fieldUrl = ref('')
+const fieldMsg = ref('')
+const fieldBusy = ref(false)
+
+async function loadFields() {
+  const code = codeOf(doc.value?.menu || '')
+  fieldLabels.value = []
+  fieldPick.value = ''
+  fieldUrl.value = ''
+  fieldMsg.value = ''
+  if (!code) return
+  try {
+    const r = await api.uiFields(code)
+    if (r.ok && r.labels?.length) {
+      fieldLabels.value = r.labels
+      fieldPick.value = r.labels.find((x) => x && x !== selectedName.value) || r.labels[0]
+    } else {
+      fieldMsg.value = '这个单据还没解析出字段名'
+    }
+  } catch (e) {
+    fieldMsg.value = errorMessage(e)
+  }
+}
+
+async function markField() {
+  const code = codeOf(doc.value?.menu || '')
+  if (!code || !fieldPick.value) return
+  fieldBusy.value = true
+  fieldMsg.value = ''
+  try {
+    const r = await api.uiField(code, fieldPick.value)
+    if (r.ok && r.url) {
+      fieldUrl.value = r.url
+      fieldMsg.value = `已圈出「${r.label}」`
+    } else {
+      fieldUrl.value = ''
+      fieldMsg.value = r.error || '没圈出来'
+    }
+  } catch (e) {
+    fieldMsg.value = errorMessage(e)
+  } finally {
+    fieldBusy.value = false
+  }
+}
+
 const sideRef = ref<HTMLElement | null>(null)
 watch(selected, () => {
   markUrl.value = ''
   markFull.value = ''
   markMsg.value = ''
+  fieldUrl.value = ''
+  fieldMsg.value = ''
+  void loadFields()
   if (sideRef.value) sideRef.value.scrollTop = 0
 })
 const selectedName = computed(() => nodeMap.value[selected.value]?.name ?? '')
+
+onMounted(() => {
+  void loadFields()
+})
 
 function pick(key: string) {
   if (!qcOn.value && nodeMap.value[key]?.qcOnly) return
@@ -208,6 +263,16 @@ function pick(key: string) {
               <span v-if="markMsg" class="sub">{{ markMsg }}</span>
             </div>
             <ImageZoom v-if="markUrl" class="markshot" :src="markUrl" alt="该菜单在易助里的位置" />
+            <div v-if="fieldLabels.length" class="markbar fieldbar">
+              <select v-model="fieldPick" class="fsel" :disabled="fieldBusy">
+                <option v-for="lb in fieldLabels" :key="lb" :value="lb">{{ lb }}</option>
+              </select>
+              <button class="btn ghost small" type="button" :disabled="fieldBusy || !fieldPick" @click="markField">
+                {{ fieldBusy ? '圈选中…' : '圈出这个字段' }}
+              </button>
+              <span v-if="fieldMsg" class="sub">{{ fieldMsg }}</span>
+            </div>
+            <ImageZoom v-if="fieldUrl" class="markshot" :src="fieldUrl" alt="字段在单据里的位置" />
             <span v-if="openMsg" class="sub">{{ openMsg }}</span>
             <ImageZoom v-if="openUrl" class="markshot" :src="openUrl" alt="在易助里打开的单据" />
             <a v-if="markFull" class="sub linkish" :href="markFull" target="_blank" rel="noreferrer">看整屏截图</a>
@@ -493,6 +558,19 @@ function pick(key: string) {
   align-items: center;
   gap: 10px;
   margin: 8px 0 4px;
+}
+.fieldbar {
+  margin-top: 8px;
+}
+.fsel {
+  height: 28px;
+  min-width: 160px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
 }
 .markshot {
   display: block;

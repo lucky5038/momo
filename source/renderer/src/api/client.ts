@@ -207,6 +207,15 @@ export const api = {
     request<{ ok: boolean; code?: string; name?: string; rect?: number[]; url?: string; urlZoom?: string; error?: string }>(
       '/api/ui/locate?code=' + encodeURIComponent(code) + '&name=' + encodeURIComponent(name),
     ),
+  uiFields: (code: string) =>
+    request<{ ok: boolean; code?: string; count?: number; labels?: string[] }>(
+      '/api/ui/fieldlist?code=' + encodeURIComponent(code),
+    ),
+  uiField: (code: string, label: string) =>
+    request<{ ok: boolean; label?: string; count?: number; url?: string; error?: string; matched?: { label: string; x: number; y: number; w: number; h: number }[] }>(
+      '/api/ui/field?code=' + encodeURIComponent(code) + '&label=' + encodeURIComponent(label),
+    ),
+
 
   // 实施档案（方案 / 需求 / 用例 / 规则 / 点检表）
   implProject: () => request<{ ok: boolean; project: ImplProject }>('/api/impl/project?what=project'),
