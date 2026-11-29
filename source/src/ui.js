@@ -59,6 +59,121 @@ $bmp.Dispose()
 Write-Output ('{"ok":true,"title":"' + $targetTitle.Replace('"','\\"') + '","w":' + $w + ',"h":' + $h2 + '}')
 `;
 
+const LOCATE_PS = `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class NBLocate {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern uint RegisterWindowMessage(string s);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr res);
+  [DllImport("oleacc.dll")] static extern int ObjectFromLresult(IntPtr lres, ref Guid iid, IntPtr w, [MarshalAs(UnmanagedType.Interface)] out object o);
+  public struct RECT { public int Left, Top, Right, Bottom; }
+  static Guid IID_IDispatch = new Guid("00020400-0000-0000-C000-000000000046");
+  public static IntPtr FindMain(string cls) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      var sb = new StringBuilder(256); GetClassName(h, sb, 256);
+      if (sb.ToString() == cls && IsWindowVisible(h)) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static IntPtr FindChild(string cls, IntPtr parent) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(parent, delegate(IntPtr h, IntPtr l) {
+      var sb = new StringBuilder(256); GetClassName(h, sb, 256);
+      if (sb.ToString() == cls) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static object GetDoc(IntPtr hwnd) {
+    uint msg = RegisterWindowMessage("WM_HTML_GETOBJECT");
+    IntPtr res;
+    SendMessageTimeout(hwnd, msg, IntPtr.Zero, IntPtr.Zero, 2, 3000, out res);
+    if (res == IntPtr.Zero) return null;
+    object o;
+    return ObjectFromLresult(res, ref IID_IDispatch, IntPtr.Zero, out o) == 0 ? o : null;
+  }
+}
+"@
+$main = [NBLocate]::FindMain('DCMS_TPAMain')
+if ($main -eq [IntPtr]::Zero) { Write-Output '{"ok":false,"error":"易助主窗口没找到，先登录进主界面"}'; exit 0 }
+$menu = [NBLocate]::FindChild('Internet Explorer_Server', $main)
+if ($menu -eq [IntPtr]::Zero) { Write-Output '{"ok":false,"error":"没找到左侧菜单"}'; exit 0 }
+$w1 = New-Object NBLocate+RECT; [void][NBLocate]::GetWindowRect($main, [ref]$w1)
+$w2 = New-Object NBLocate+RECT; [void][NBLocate]::GetWindowRect($menu, [ref]$w2)
+$doc = [NBLocate]::GetDoc($menu)
+if ($null -eq $doc) { Write-Output '{"ok":false,"error":"读不到菜单内容"}'; exit 0 }
+$code = '__CODE__'
+function Find-Leaf($d, $c) {
+  $col = $d.getElementsByTagName('a')
+  for ($i = 0; $i -lt $col.length; $i++) {
+    $a = $col.item($i); $h = ''
+    try { $h = [string]$a.href } catch { }
+    if ($h.Contains('[' + $c + ']')) { return $a }
+  }
+  return $null
+}
+$leaf = Find-Leaf $doc $code
+if ($null -eq $leaf) { Write-Output '{"ok":false,"error":"菜单里没找到这个程序代号"}'; exit 0 }
+function Get-RectOf($el) {
+  $r = $el.getBoundingClientRect()
+  return @{ l = [double]$r.left; t = [double]$r.top; w = ([double]$r.right - [double]$r.left); h = ([double]$r.bottom - [double]$r.top) }
+}
+$r = Get-RectOf $leaf
+if ($r.w -le 0) {
+  $folders = New-Object System.Collections.ArrayList
+  $node = $leaf
+  for ($k = 0; $k -lt 6; $k++) {
+    $li = $node.parentNode; $ul = $li.parentNode; $prev = $ul.previousSibling; $g = 0
+    while ($null -ne $prev -and $g -lt 10) {
+      $tag = ''; try { $tag = [string]$prev.tagName } catch { }
+      if ($tag.ToUpper() -eq 'LI') { break }
+      $prev = $prev.previousSibling; $g++
+    }
+    if ($null -eq $prev) { break }
+    $cls = ''; try { $cls = [string]$prev.className } catch { }
+    if ($cls.Contains('folder')) { [void]$folders.Add($prev); $node = $prev } else { break }
+  }
+  for ($i = $folders.Count - 1; $i -ge 0; $i--) { $folders[$i].click(); Start-Sleep -Milliseconds 650 }
+  $doc = [NBLocate]::GetDoc($menu)
+  $leaf = Find-Leaf $doc $code
+  if ($null -eq $leaf) { Write-Output '{"ok":false,"error":"展开后仍没找到菜单项"}'; exit 0 }
+  $r = Get-RectOf $leaf
+}
+$W = $w1.Right - $w1.Left; $H = $w1.Bottom - $w1.Top
+$bmp = New-Object System.Drawing.Bitmap $W, $H
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$hdc = $g.GetHdc()
+[void][NBLocate]::PrintWindow($main, $hdc, 2)
+$g.ReleaseHdc($hdc)
+$x0 = ($w2.Left - $w1.Left) + $r.l
+$y0 = ($w2.Top - $w1.Top) + $r.t
+$pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(200, 40, 40)), 3
+$g.DrawRectangle($pen, [int]($x0 - 2), [int]($y0 - 2), [int]($r.w + 4), [int]($r.h + 4))
+$pen.Dispose(); $g.Dispose()
+$bmp.Save($env:NB_UI_LOCATE, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+$name = [string]$leaf.innerText
+[pscustomobject]@{
+  ok = $true
+  code = $code
+  name = [string]$leaf.innerText
+  rect = @([int]$x0, [int]$y0, [int]$r.w, [int]$r.h)
+} | ConvertTo-Json -Compress
+`;
 module.exports = function createUi({ runPS, baseDir }) {
   const shotDir = path.join(baseDir, 'shots');
   const shotFile = path.join(shotDir, 'tpa-last.png');
@@ -93,9 +208,54 @@ module.exports = function createUi({ runPS, baseDir }) {
     };
   }
 
+  const locateFile = path.join(shotDir, 'tpa-locate.png');
+
+  /** L1 增强：按程序代号在易助左侧菜单里定位（必要时自动展开），截图并把位置用红框标出来 */
+  async function locate(code) {
+    const key = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,12}$/.test(key)) return { ok: false, error: '程序代号不合法' };
+    fs.mkdirSync(shotDir, { recursive: true });
+    try {
+      fs.unlinkSync(locateFile);
+    } catch (_) {}
+    const script =
+      '$env:NB_UI_LOCATE = ' + "'" + locateFile.replace(/'/g, "''") + "'\n" +
+      LOCATE_PS.replace('__CODE__', key);
+    const r = await runPS(script, 60000);
+    const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
+    let info = {};
+    try {
+      info = JSON.parse(line);
+    } catch (_) {
+      info = { ok: false, error: line || r.stderr || '定位失败' };
+    }
+    if (!info.ok) return info;
+    return {
+      ok: true,
+      code: info.code || key,
+      name: info.name || '',
+      rect: info.rect || [],
+      url: '/api/ui/locate.png?t=' + Date.now(),
+      file: locateFile,
+    };
+  }
+
   async function handle(req, res, u, helpers) {
     const { sendJSON } = helpers;
     try {
+      if (u.pathname.endsWith('/locate.png')) {
+        if (!fs.existsSync(locateFile)) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          return res.end('还没有定位图');
+        }
+        const buf = fs.readFileSync(locateFile);
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        return res.end(buf);
+      }
+      if (u.pathname.endsWith('/locate')) {
+        const out = await locate(u.searchParams.get('code') || '');
+        return sendJSON(res, 200, out);
+      }
       if (u.pathname.endsWith('/shot.png')) {
         if (!fs.existsSync(shotFile)) {
           res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -112,5 +272,5 @@ module.exports = function createUi({ runPS, baseDir }) {
     }
   }
 
-  return { handle, capture, shotFile };
+  return { handle, capture, locate, shotFile, locateFile };
 };

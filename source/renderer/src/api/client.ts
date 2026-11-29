@@ -199,6 +199,10 @@ export const api = {
   // 界面取证（L1）：截当前易助窗口，给诊断结论配证据
   uiCapture: () =>
     post<{ ok: boolean; title?: string; w?: number; h?: number; url?: string; error?: string }>('/api/ui/capture', {}),
+  uiLocate: (code: string) =>
+    request<{ ok: boolean; code?: string; name?: string; rect?: number[]; url?: string; error?: string }>(
+      '/api/ui/locate?code=' + encodeURIComponent(code),
+    ),
 
   // 实施档案（方案 / 需求 / 用例 / 规则 / 点检表）
   implProject: () => request<{ ok: boolean; project: ImplProject }>('/api/impl/project?what=project'),

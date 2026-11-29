@@ -2544,20 +2544,36 @@ function psQuote(v) {
 
 /** 用 -EncodedCommand 跑 PowerShell，避免中文路径/引号在命令行里被吃掉 */
 function runPS(script, timeout = 60000) {
+  // 注意：不能走 exec()——它会套一层 cmd.exe，命令总长超过 8191 字符就被截断
+  // （-EncodedCommand 的 base64 很容易超），而且中文报错会被代码页弄成乱码。
   return new Promise((resolve) => {
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
-    exec(
-      'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + encoded,
-      { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
-      (err, stdout, stderr) => {
-        resolve({
-          ok: !err,
-          stdout: String(stdout || '').trim(),
-          stderr: String(stderr || '').trim(),
-          error: err ? err.message : ''
-        });
-      }
+    const child = spawn(
+      'powershell',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      { windowsHide: true }
     );
+    let out = '';
+    let err = '';
+    let done = false;
+    const finish = (code) => {
+      if (done) return;
+      done = true;
+      resolve({
+        ok: code === 0,
+        stdout: out.trim(),
+        stderr: err.trim(),
+        error: code === 0 ? '' : 'powershell 退出码 ' + code
+      });
+    };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch (_) {}
+      finish(-1);
+    }, timeout);
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); if (out.length > 8 * 1024 * 1024) out = out.slice(-1024 * 1024); });
+    child.stderr.on('data', (d) => { err += d.toString('utf8'); if (err.length > 1024 * 1024) err = err.slice(-256 * 1024); });
+    child.on('error', (e) => { clearTimeout(timer); err += String(e && e.message); finish(-1); });
+    child.on('close', (code) => { clearTimeout(timer); finish(code); });
   });
 }
 

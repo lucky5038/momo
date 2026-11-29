@@ -17,7 +17,11 @@ const router = useRouter()
 /** L1 取证：菜单路径以后端下发的 where 为准（来自易助菜单快照，程序代号可核对） */
 const guideList = computed(() => {
   const w = res.value?.where
-  return Array.isArray(w) && w.length ? w : ['系统设置 → 数据库连接（先确认连的是哪个账套）']
+  const list = Array.isArray(w) && w.length ? w : ['系统设置 → 数据库连接（先确认连的是哪个账套）']
+  return list.map((text) => {
+    const m = /[（(]([A-Z0-9]{4,12})[)）]/.exec(text)
+    return { text, code: m ? m[1] : '' }
+  })
 })
 const shooting = ref(false)
 const shotMsg = ref('')
@@ -39,6 +43,32 @@ async function shoot() {
     shotMsg.value = errorMessage(e)
   } finally {
     shooting.value = false
+  }
+}
+
+/** 甲：按程序代号在易助菜单里定位，截图并红框标出 */
+const locating = ref(false)
+const markCode = ref('')
+const markUrl = ref('')
+const markMsg = ref('')
+
+async function markMenu(code: string) {
+  locating.value = true
+  markMsg.value = ''
+  markCode.value = code
+  try {
+    const r = await api.uiLocate(code)
+    if (r.ok && r.url) {
+      markUrl.value = r.url
+      markMsg.value = `已在「${r.name || code}」上圈出来`
+    } else {
+      markUrl.value = ''
+      markMsg.value = r.error || '没标出来，先把易助主界面打开'
+    }
+  } catch (e) {
+    markMsg.value = errorMessage(e)
+  } finally {
+    locating.value = false
   }
 }
 
@@ -266,14 +296,21 @@ function reset() {
         <div v-if="res.kind !== 'kb' && res.intent !== 'unknown'" class="card">
           <h4>在哪儿看</h4>
           <ul class="whereList">
-          <li v-for="(g, i) in guideList" :key="i">{{ g }}</li>
-        </ul>
+            <li v-for="(g, i) in guideList" :key="i">
+              <span>{{ g.text }}</span>
+              <button v-if="g.code" class="btn ghost small" type="button" :disabled="locating" @click="markMenu(g.code)">
+                在易助里标出来
+              </button>
+            </li>
+          </ul>
           <div class="shotbar">
             <button class="btn ghost small" type="button" :disabled="shooting" @click="shoot">
               {{ shooting ? '截图...' : '截一张易助当前界面' }}
             </button>
             <span v-if="shotMsg" class="sub">{{ shotMsg }}</span>
           </div>
+          <div v-if="markMsg" class="sub" style="margin-top: 6px">{{ markMsg }}（{{ markCode }}）</div>
+          <img v-if="markUrl" class="shot" :src="markUrl" alt="易助菜单位置" />
           <img v-if="shotUrl" class="shot" :src="shotUrl" alt="易助当前界面截图" />
         </div>
 
@@ -316,6 +353,17 @@ function reset() {
 }
 .whereList li {
   margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.whereList li > span {
+  flex: 1;
+  min-width: 0;
+}
+.whereList li > button {
+  flex: none;
 }
 .where {
   margin: 4px 0 10px;
