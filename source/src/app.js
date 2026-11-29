@@ -2262,7 +2262,8 @@ function loadKb() {
         questionPositive: e.questionPositive ? String(e.questionPositive) : '',
         answer: Array.isArray(ans) ? ans : ans ? [String(ans)] : [],
         negative: !!e.negative,
-        note: e.note || (it.kind === 'reference' ? '参考' : '')
+        note: e.note || (it.kind === 'reference' ? '参考' : ''),
+        alt: Array.isArray(e.alt) ? e.alt.slice(0, 2) : []
       });
     });
   });
@@ -2272,7 +2273,8 @@ function loadKb() {
 
 const KB_STOP = /(请问|帮我|帮忙|麻烦|一下|这个|那个|我|想问|想知道|怎么|怎样|如何|为什么|是什么|什么|哪些|哪个|哪里|哪儿|在哪|可以|能不能|是否|有没有|需要|应该|的|了|吗|呢|呀|啊|吧|和|与|及)/g;
 
-function kbNorm(text) {
+function kbNorm(text0) {
+  const text = aliasNorm(text0);
   return String(text || '').replace(KB_STOP, '');
 }
 
@@ -2385,7 +2387,7 @@ function askKb(q, limit) {
     const key = s.doc.question.slice(0, 30);
     if (used.has(key)) continue;
     used.add(key);
-    out.push({ kind: s.doc.kind, question: s.doc.question, questionRaw: s.doc.questionRaw, answer: s.doc.answer, negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
+    out.push({ kind: s.doc.kind, question: s.doc.question, questionRaw: s.doc.questionRaw, answer: s.doc.answer, alt: s.doc.alt || [], negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
     if (out.length >= (limit || 3)) break;
   }
   return out;
@@ -2516,13 +2518,14 @@ async function askPendingApprovals(p) {
  */
 function askFieldWherePickDocs(q) {
   const items = loadMenu();
+  const q2 = aliasNorm(q);
   const docs = items.filter(function (it) {
     return it.code && String(it.name || '').length >= 2;
   });
   const sorted = docs.slice().sort(function (a, b) {
     return String(b.name).length - String(a.name).length;
   });
-  return sorted.filter(function (d) { return q.indexOf(String(d.name)) >= 0; }).slice(0, 2);
+  return sorted.filter(function (d) { return q2.indexOf(String(d.name)) >= 0; }).slice(0, 2);
 }
 
 function cleanName(s0) {
@@ -2539,7 +2542,7 @@ async function askOpenDoc(q) {
   if (!m) return null;
   const name = cleanName(m[1]);
   if (name.length < 2) return null;
-  const hits = menuSearch(name, 3);
+  const hits = menuSearchSmart(name, 3);
   if (!hits.length) return null;
   const best = hits[0];
   if (!best.code) {
@@ -2592,7 +2595,8 @@ const DOC_INTRO = [
   { name: '其它入库单', what: '非采购、非生产的入库，比如盘盈、赠品、样机退回。', steps: ['菜单：存货管理 → 库存交易 → 其它入库单', '选仓库、品号、数量、原因', '审核后库存增加'], code: '' }
 ];
 
-function findDocMention(q) {
+function findDocMention(q0) {
+  const q = aliasNorm(q0);
   let best = null;
   for (const d of DOC_INTRO) {
     if (q.indexOf(d.name) >= 0 && (!best || d.name.length > best.name.length)) best = d;
@@ -2738,9 +2742,11 @@ async function askMenuWhere(q) {
   }
   name = name.replace(/^(请问|那个|这个|一下)/, '').replace(/^的/, '').trim();
   if (name.length < 2) return null;
-  const hits = menuSearch(name, 3);
+  const alias = aliasNorm(name);
+  const searchName = alias !== name ? alias : name;
+  const hits = menuSearchSmart(searchName, 3);
   if (!hits.length) return null;
-  if (exactOnly && hits[0].name !== name) return null;
+  if (exactOnly && hits[0].name !== searchName) return null;
   const top = hits[0];
   let url = '';
   try {
@@ -2932,6 +2938,45 @@ function askGuide(q) {
     next: [],
     suggestions: []
   };
+}
+
+const DOC_ALIAS = {
+  '采购入库单': '进货单', '收货单': '进货单', '收料单': '进货单',
+  '到货单': '进货单', '入库单': '进货单', '进货入库单': '进货单',
+  '采购订单': '采购单', 'PO单': '采购单', 'po单': '采购单',
+  '底稿': '采购底稿',
+  '销售订单': '订单', '出货单': '销货单', '发货单': '销货单', '销售出库单': '销货单',
+  '生产工单': '工单', '制令单': '工单', '制令': '工单',
+  '领料': '领料单', '委外加工单': '委外单', '外协单': '委外单',
+  '其他入库单': '其它入库单',
+  '客户资料': '客户信息', '客户档案': '客户信息',
+  '供应商资料': '供应商信息', '供应商档案': '供应商信息', '厂商': '供应商',
+  '品号信息': '商品信息', '料号信息': '商品信息', '物料信息': '商品信息',
+  '品号': '商品', '料号': '商品',
+  '厂商价格': '供应商商品价格', '供应商价格': '供应商商品价格'
+};
+const DOC_ALIAS_KEYS = Object.keys(DOC_ALIAS).sort(function (a, b) { return b.length - a.length; });
+
+/** 客户口语 → 系统叫法（入库单/收料单 → 进货单） */
+function aliasNorm(text) {
+  let t = String(text || '');
+  for (let i = 0; i < DOC_ALIAS_KEYS.length; i++) {
+    const k = DOC_ALIAS_KEYS[i];
+    const c = DOC_ALIAS[k];
+    if (t.indexOf(k) < 0) continue;
+    // 已经是系统叫法（如「采购底稿」里含「底稿」）就别再替换，避免变成「采购采购底稿」
+    if (c.indexOf(k) >= 0 && t.indexOf(c) >= 0) continue;
+    t = t.split(k).join(c);
+  }
+  return t;
+}
+
+/** 先用原名查，查不到再用系统叫法查（入库单 → 进货单） */
+function menuSearchSmart(name, n) {
+  const a = menuSearch(name, n);
+  if (a.length) return a;
+  const c = aliasNorm(name);
+  return c === name ? a : menuSearch(c, n);
 }
 
 const ASK_ABILITIES = [

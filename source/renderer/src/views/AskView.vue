@@ -307,6 +307,10 @@ function reset() {
             <ul class="kansBig">
               <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
             </ul>
+            <p v-if="e.alt?.length" class="kalt">
+              <span class="kalt-t">其他记录</span>
+              <span v-for="(x, j) in e.alt" :key="j" class="kalt-i">{{ x }}</span>
+            </p>
             <p v-if="e.note" class="ksrc"><span class="ktag">{{ e.note }}</span></p>
           </div>
         </div>
@@ -445,6 +449,26 @@ function reset() {
 </template>
 
 <style scoped>
+.kalt {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+.kalt-t {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.kalt-i {
+  font-size: 12px;
+  color: var(--ink-3);
+  background: var(--paper-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-xs);
+  padding: 2px 8px;
+}
+
 .opts {
   display: flex;
   flex-wrap: wrap;

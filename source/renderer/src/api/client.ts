@@ -285,6 +285,8 @@ export interface AskKbEntry {
   question: string
   questionRaw?: string
   answer: string[]
+  /** 同一问题的其他记录（清洗时合并进来的备选说法） */
+  alt?: string[]
   negative: boolean
   source: string
   note: string
@@ -323,5 +325,6 @@ export interface AskResponse {
   path?: string
   url?: string
   note?: string
+  alt?: string[]
   elapsedMs?: number
 }
