@@ -2535,6 +2535,56 @@ async function askOpenDoc(q) {
   };
 }
 
+/** 常见单据「这是干嘛的 + 三步上手」，用于「X 有什么用」「X 我不会」这类问法 */
+const DOC_INTRO = [
+  { name: '采购底稿', what: '把要买的东西先汇成一张清单，作为生成采购单的依据；可以手工建，也可以从请购单/物料需求取单。', steps: ['菜单：采购管理 → 采购管理 → 采购底稿', '点【新增】或【取单】，把品号、数量、需求日期录进去', '审核通过后，到采购单里【抛转/取单】把它拉进来'], code: 'PURCC03' },
+  { name: '采购单', what: '正式向供应商下单的凭证，审核之后才允许做进货。', steps: ['菜单：采购管理 → 采购管理 → 采购单', '【取单】从底稿拉进来，或手工选供应商、品号、数量、单价', '确认后【审核】，再去采购入库做进货单'], code: 'PURCC04' },
+  { name: '进货单', what: '记录这次实际到了多少货、单价多少，审核后库存增加、应付挂账。', steps: ['菜单：采购管理 → 采购入库 → 进货单', '【取单】选已审核的采购单，按实际到货数量录', '有检验流程的先等 QC 判定，再【审核】入库'], code: 'PURJC06' },
+  { name: '请购单', what: '使用部门提出「要买什么、要多少、什么时候要」，给采购做参考。', steps: ['菜单：采购管理 → 请购管理 → 请购单', '【新增】填品号、数量、需求日期', '审核后采购据此做底稿或采购单'], code: 'PURCC02' },
+  { name: '核价单', what: '记录同一商品不同供应商的报价，勾选「定码」会把价格回写到供应商商品价格。', steps: ['菜单：采购管理 → 采购管理 → 核价单', '选供应商、品号、报价、有效期间', '要生效就勾定码并审核，价格才会被采购单取到'], code: 'PURCC05' },
+  { name: '询价单', what: '向多家供应商询价、比价用，本身不影响库存和账。', steps: ['菜单：采购管理 → 采购管理 → 询价单', '录多家供应商报价', '比完价把结果带到核价单/采购单'], code: 'PURCC06' },
+  { name: '销货单', what: '记录实际出货，审核后库存减少、自动挂应收。', steps: ['菜单：销售管理 → 销货管理 → 销货单', '【取单】从订单拉，或手工选客户、品号、数量', '审核后去看应收应付里的应收账款'], code: 'SALC03' },
+  { name: '订单', what: '客户的订购内容（客户、料号、数量、交期），审核后采购和生产才看得到。', steps: ['菜单：销售管理 → 订单管理 → 订单', '【新增】选客户、录料号数量交期', '审核后由 MRP/采购去算需求'], code: '' },
+  { name: '工单', what: '生产指令：告诉车间要做什么、做多少、什么时候完工。', steps: ['菜单：生产管理 → 工单管理 → 工单', '【新增】选品号、数量、预完工日（BOM 要在商品信息里先建）', '审核后去工单发料领料，完工再做生产入库单'], code: 'MFGCC01' },
+  { name: '领料单', what: '按工单向仓库领材料，领了库存减少、工单成本增加。', steps: ['菜单：生产管理 → 工单发料 → 领料单', '【取单】选工单，按 BOM 用量领', '超耗用「超耗领料单」，别直接改数量'], code: '' },
+  { name: '委外单', what: '委外加工的指令，含加工商、料、数量、预完工日。', steps: ['菜单：生产管理 → 委外管理 → 委外单', '【新增】选委外供应商、品号、数量', '送料用委外送料单，回来做委外进货单'], code: 'SGMZC02' },
+  { name: '盘点单', what: '实际盘点记录，和账面比对后产生盘盈盘亏。', steps: ['菜单：存货管理 → 库存盘点 → 盘点向导', '生成盘点单后按实际点数录', '确认差异再做盈亏调整（会动库存，先备份）'], code: '' },
+  { name: '其它入库单', what: '非采购、非生产的入库，比如盘盈、赠品、样机退回。', steps: ['菜单：存货管理 → 库存交易 → 其它入库单', '选仓库、品号、数量、原因', '审核后库存增加'], code: '' }
+];
+
+function findDocMention(q) {
+  let best = null;
+  for (const d of DOC_INTRO) {
+    if (q.indexOf(d.name) >= 0 && (!best || d.name.length > best.name.length)) best = d;
+  }
+  return best;
+}
+
+const HELP_RE = /(我不会|不会用|不会操作|不太会|教我用|教我一下|怎么用|怎么操作|有什么用|干嘛的|干什么的|是做什么|做什么的)/;
+
+function askDocIntro(q) {
+  const d = findDocMention(q);
+  if (!d) return null;
+  const bare = q.replace(/[\s？?。.！!，,]/g, '');
+  const isBare = bare === d.name;
+  if (!isBare && !HELP_RE.test(q)) return null;
+  const teach = /我不会|不会用|不会操作|不太会|教我用|教我一下|怎么用|怎么操作/.test(q);
+  return {
+    kind: 'intro',
+    title: d.name + (teach ? '：三步上手' : '：它是干嘛的'),
+    summary: d.what,
+    steps: d.steps,
+    menu: { name: d.name, code: d.code, full: d.code ? (menuPath(d.code) || d.name) : d.name },
+    path: '/train',
+    actionLabel: '打开 05 培训',
+    url: '',
+    note: '',
+    checks: [],
+    next: [],
+    suggestions: []
+  };
+}
+
 async function askFieldWhere(q) {
   const FILL_RE = /(在\s*哪|在哪里|在哪儿|怎么填|怎么录|怎么输入|在哪维护|在哪里维护)/;
   const idx = q.search(FILL_RE);
@@ -2829,6 +2879,37 @@ async function handleAsk(req, res) {
   }
   const q = String(body.q || '').trim();
   if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
+  // 只说「我不会」：别当空问题，反问他是哪张单/哪一步
+  if (/^(我)?(不会|不会用|不会操作|不太会|不会弄|不会做)\s*[。!！?？]?$/.test(q)) {
+    return sendJSON(res, 200, {
+      ok: true,
+      kind: 'clarify',
+      intent: 'clarify',
+      question: q,
+      title: '没事，说说是哪一步卡住了',
+      summary: '告诉我是哪张单、或者哪个地方不会，我直接把该点的位置圈给你看。',
+      field: { label: '' },
+      options: DOC_INTRO.slice(0, 6).map(function (d) { return d.name; }),
+      menu: null,
+      url: '',
+      note: '',
+      checks: [],
+      next: [],
+      suggestions: [],
+      elapsedMs: Date.now() - t0
+    });
+  }
+  // 「X 我不会 / X 有什么用」：先讲清楚它是干嘛的 + 三步上手
+  try {
+    const introOut = askDocIntro(q);
+    if (introOut) {
+      introOut.ok = true;
+      introOut.intent = 'intro';
+      introOut.question = q;
+      introOut.elapsedMs = Date.now() - t0;
+      return sendJSON(res, 200, introOut);
+    }
+  } catch (e) { /* 落回常规 */ }
   // 「打开X」「帮我打开X」：直接去易助里把它打开
   try {
     const openOut = await askOpenDoc(q);
@@ -2870,7 +2951,14 @@ async function handleAsk(req, res) {
     return sendJSON(res, 200, guideOut);
   }
   // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
-  const kbHits = askKb(q, 1);
+  let kbHits = askKb(q, 1);
+  const qDoc = findDocMention(q);
+  if (qDoc && kbHits.length) {
+    kbHits = kbHits.filter(function (h) {
+      const txt = String(h.question || '') + ' ' + (Array.isArray(h.answer) ? h.answer.join(' ') : String(h.answer || ''));
+      return txt.indexOf(qDoc.name) >= 0;
+    });
+  }
   const hitFirst = ASK_INTENTS.find(function (it) {
     return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });
   });

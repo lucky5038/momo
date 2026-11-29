@@ -220,6 +220,12 @@ onMounted(() => {
   if (pre) void submit(pre)
 })
 
+function shownSteps(r: AskResponse | null): string[] {
+  const steps = (r?.steps || []) as string[]
+  if (r?.menu?.full) return steps.filter((s) => !s.startsWith('菜单：'))
+  return steps
+}
+
 function goPage(path?: string) {
   if (path) router.push(path)
 }
@@ -304,6 +310,19 @@ function reset() {
           </div>
         </div>
 
+        <div v-if="res.kind === 'intro'" class="card">
+          <h4>{{ res.intent === 'intro' ? '这是什么 / 怎么用' : '照着做' }}</h4>
+          <p v-if="res.menu?.full" class="strong">{{ res.menu.full }}</p>
+          <p
+            v-for="(s, i) in shownSteps(res)"
+            :key="i"
+            class="step"
+          >{{ i + 1 }}. {{ s }}</p>
+          <div class="shotbar">
+            <button class="btn ghost small" type="button" @click="goPage(res.path)">{{ res.actionLabel || '去这个页面' }}</button>
+          </div>
+        </div>
+
         <div v-if="res.kind === 'open'" class="card">
           <h4>已经帮你打开</h4>
           <p class="strong">{{ res.menu?.full }}</p>
@@ -344,7 +363,7 @@ function reset() {
           <p v-if="res.note" class="sub">{{ res.note }}</p>
         </div>
 
-        <div v-if="res.kind !== 'kb' && res.kind !== 'field' && res.kind !== 'menu' && res.kind !== 'guide' && res.kind !== 'open' && res.kind !== 'clarify' && res.intent !== 'unknown'" class="card">
+        <div v-if="res.kind !== 'kb' && res.kind !== 'field' && res.kind !== 'menu' && res.kind !== 'guide' && res.kind !== 'open' && res.kind !== 'clarify' && res.kind !== 'intro' && res.intent !== 'unknown'" class="card">
           <h4>在哪儿看</h4>
           <ul class="whereList">
             <li v-for="(g, i) in guideList" :key="i">
