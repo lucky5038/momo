@@ -191,8 +191,12 @@ function pick(key: string) {
             <h4>⑧ 怎么做对 · How</h4>
             <p v-for="(c2, i) in doc.how" :key="i">· {{ c2 }}</p>
           </div>
+          <div v-if="doc.ask && doc.ask.length" class="q">
+            <h4>⑨ 调研时要问清</h4>
+            <p v-for="(a2, i) in doc.ask" :key="i" class="askq">· {{ a2 }}</p>
+          </div>
           <div v-if="doc.traps && doc.traps.length" class="q">
-            <h4>⑨ 坑</h4>
+            <h4>⑩ 坑</h4>
             <p v-for="(t, i) in doc.traps" :key="i" class="trap">· {{ t }}</p>
           </div>
           <p v-if="doc.output" class="out">产出：{{ doc.output }}</p>
@@ -517,7 +521,10 @@ function pick(key: string) {
   border-radius: 3px;
   padding: 0 5px;
 }
-.q p.trap {
+.q p.askq {
+  color: var(--ink-2);
+}
+.trap {
   color: var(--warn);
 }
 .out {
