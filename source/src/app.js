@@ -2270,8 +2270,15 @@ function loadKb() {
   return kbCache;
 }
 
+const KB_STOP = /(请问|帮我|帮忙|麻烦|一下|这个|那个|我|想问|想知道|怎么|怎样|如何|为什么|是什么|什么|哪些|哪个|哪里|哪儿|在哪|可以|能不能|是否|有没有|需要|应该|的|了|吗|呢|呀|啊|吧|和|与|及)/g;
+
+function kbNorm(text) {
+  return String(text || '').replace(KB_STOP, '');
+}
+
 function kbBigrams(text) {
   let s = String(text).replace(/[\s，。、；：？！“”‘’（）()《》【】,.;:?!"'\-_/\\]+/g, '');
+  s = kbNorm(s);
   if (kbSyn.length) {
     for (let i = 0; i < kbSyn.length; i++) {
       const alias = kbSyn[i][0];
@@ -2307,6 +2314,27 @@ function kbBuildIndex(docs) {
   return idx;
 }
 
+/** 问句里的「实体词」：单据名（菜单快照 + 常见单据）与模块词 */
+let kbAnchorCache = null;
+function kbAnchors(q) {
+  if (!kbAnchorCache) {
+    const names = new Set(['采购底稿', '采购单', '请购单', '进货单', '销货单', '订单', '核价单', '询价单', '委外单', '领料单', '工单', '盘点单']);
+    try {
+      (loadMenu() || []).forEach(function (it) {
+        const nm = String(it.name || '').trim();
+        if (nm.length >= 3 && nm.length <= 8) names.add(nm);
+      });
+    } catch (e) { /* ignore */ }
+    kbAnchorCache = Array.from(names).sort(function (a, b) { return b.length - a.length; });
+  }
+  const hit = [];
+  const s = String(q || '');
+  for (const nm of kbAnchorCache) {
+    if (s.indexOf(nm) >= 0) hit.push(nm);
+  }
+  return hit.slice(0, 3);
+}
+
 function askKb(q, limit) {
   const kb = loadKb();
   if (!kb.docs.length) return [];
@@ -2321,17 +2349,29 @@ function askKb(q, limit) {
     for (let i = 0; i < arr.length; i++) cand.add(arr[i]);
   });
   if (!cand.size) return [];
+  const anchors = kbAnchors(q);
   const scored = [];
   cand.forEach(function (id) {
     const d = kb.docs[id];
     let hit = 0;
     for (let i = 0; i < d.bg.length; i++) if (qSet.has(d.bg[i])) hit += 1;
-    if (hit < 3) return;
+    if (hit < 4) return;
     const coverage = hit / qSet.size;
     const dice = (2 * hit) / (qSet.size + d.bg.length);
-    if (coverage < 0.5) return;
-    const score = 0.65 * coverage + 0.35 * dice;
-    if (score >= 0.42) scored.push({ doc: d, score: score });
+    if (coverage < 0.55) return;
+    let score = 0.65 * coverage + 0.35 * dice;
+    // 长答案只靠零星重合容易误命中，给一点惩罚
+    const ansLen = Array.isArray(d.answer) ? d.answer.join('').length : String(d.answer || '').length;
+    if (ansLen > 240) score *= 0.9;
+    if (ansLen > 600) score *= 0.85;
+    // 问句里有明确实体（单据/模块），命中条目必须也提到它
+    if (anchors.length) {
+      const txt = String(d.question || '') + ' ' + (Array.isArray(d.answer) ? d.answer.join(' ') : String(d.answer || ''));
+      const hasAnchor = anchors.some(function (a) { return txt.indexOf(a) >= 0; });
+      if (!hasAnchor) return;
+      score += 0.03;
+    }
+    if (score >= 0.5) scored.push({ doc: d, score: score });
   });
   scored.sort(function (a, b) {
     return b.score - a.score;
@@ -2341,7 +2381,7 @@ function askKb(q, limit) {
   const out = [];
   const used = new Set();
   for (const s of scored) {
-    if (s.score < best * 0.75) break;
+    if (s.score < best * 0.9) break;
     const key = s.doc.question.slice(0, 30);
     if (used.has(key)) continue;
     used.add(key);
@@ -2586,7 +2626,7 @@ function askDocIntro(q) {
 }
 
 async function askFieldWhere(q) {
-  const FILL_RE = /(在\s*哪|在哪里|在哪儿|怎么填|怎么录|怎么输入|在哪维护|在哪里维护)/;
+  const FILL_RE = /(怎么填|怎么录|怎么输入|怎么维护|在哪填|在哪录|在哪输入|在哪维护|在哪里填|在哪儿填|在哪里录|在哪儿录)/;
   const idx = q.search(FILL_RE);
   if (idx <= 0) return null;
   const head = q.slice(0, idx).replace(/[，,。？?\s]+$/, '');
@@ -2598,8 +2638,33 @@ async function askFieldWhere(q) {
       break;
     }
   }
-  label = label.replace(/^(请问|那个|这个|一下)/, '').replace(/^的/, '').replace(/的$/, '').trim();
-  if (label.length < 2) return null;
+  label = label.replace(/^(请问|那个|这个|一下)/, '').replace(/^的+/, '').replace(/的+$/, '').trim();
+  if (label.length < 2) {
+    const d0 = docs[0];
+    if (d0) {
+      let fs = [];
+      try { fs = UI.dfmFields(d0.code) || []; } catch (e) { fs = []; }
+      const BAD = ['速查', '结束', '用户自定义', '打印', '取单'];
+      const names = fs
+        .map(function (f) { return String(f.label || '').trim(); })
+        .filter(function (x) { return x && x !== d0.name && BAD.indexOf(x) < 0 && x.length <= 8; })
+        .filter(function (x, i, a) { return a.indexOf(x) === i; })
+        .slice(0, 12);
+      return {
+        kind: 'clarify',
+        title: d0.name + '里，你想问哪个字段？',
+        summary: '这张单里我认得这些字段，点一个我直接圈给你看；也可以在问题里写清楚字段名。',
+        field: { doc: d0.name, code: d0.code, label: '' },
+        options: names.length ? names : [],
+        url: '',
+        note: '',
+        checks: [],
+        next: [],
+        suggestions: []
+      };
+    }
+    return null;
+  }
   if (!docs.length) {
     // 问句里没提单据：反问他哪张单，别硬猜
     const COMMON = ['采购底稿', '采购单', '进货单', '销货单', '订单', '请购单'];
@@ -2852,6 +2917,7 @@ const ASK_GUIDES = [
 ];
 
 function askGuide(q) {
+  if (!/(怎么|如何|流程|步骤|要建什么|先建什么|做什么|我不会)/.test(q)) return null;
   const g = ASK_GUIDES.find(function (it) { return it.test.test(q); });
   if (!g) return null;
   return {
@@ -2877,8 +2943,13 @@ async function handleAsk(req, res) {
   } catch (e) {
     body = {};
   }
-  const q = String(body.q || '').trim();
+  let q = String(body.q || '').trim();
   if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
+  // 前端带过来的上一轮主题：把「在哪填」「怎么用」这类补成完整问句
+  const ctx = body.ctx && typeof body.ctx === 'object' ? body.ctx : {};
+  if (ctx.doc && q.length <= 8 && /^(在哪|哪儿|哪里|怎么|如何|我不会|不会)/.test(q)) {
+    q = String(ctx.doc) + (ctx.label ? '的' + ctx.label : '') + q;
+  }
   // 只说「我不会」：别当空问题，反问他是哪张单/哪一步
   if (/^(我)?(不会|不会用|不会操作|不太会|不会弄|不会做)\s*[。!！?？]?$/.test(q)) {
     return sendJSON(res, 200, {

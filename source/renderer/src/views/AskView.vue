@@ -191,6 +191,8 @@ async function pickSamples() {
   samples.value = take(FALLBACK_SAMPLES, 3).map((s) => ({ label: s, text: s }))
 }
 
+const ctx = ref<{ doc?: string; label?: string }>({})
+
 async function submit(text?: string) {
   const word = (text ?? q.value).trim()
   if (!word) return
@@ -203,7 +205,9 @@ async function submit(text?: string) {
     return
   }
   try {
-    res.value = await api.ask(word)
+    res.value = await api.ask(word, ctx.value)
+  if (res.value?.field?.doc) ctx.value = { doc: res.value.field.doc, label: res.value.field.label || '' }
+  else if (res.value?.menu?.name) ctx.value = { doc: res.value.menu.name, label: '' }
     await nextTick()
     inputEl.value?.focus()
   } catch (e) {
@@ -219,6 +223,15 @@ onMounted(() => {
   const pre = String(route.query.q || '').trim()
   if (pre) void submit(pre)
 })
+
+function pickOption(o: string) {
+  const f = res.value?.field
+  if (f && f.doc) {
+    if (f.label) return void submit(f.doc + '的' + f.label + '在哪填')
+    return void submit(f.doc + '的' + o + '在哪填')
+  }
+  return void submit(o)
+}
 
 function shownSteps(r: AskResponse | null): string[] {
   const steps = (r?.steps || []) as string[]
@@ -332,10 +345,12 @@ function reset() {
         </div>
 
         <div v-if="res.kind === 'clarify'" class="card">
-          <h4>要先知道是哪张单</h4>
-          <p class="sub">告诉我是哪张单，我直接打开并圈给你看：</p>
+          <h4>{{ res.field?.doc && !res.field?.label ? '点一个字段' : '要先知道是哪张单' }}</h4>
+          <p class="sub">
+            {{ res.field?.doc && !res.field?.label ? '点一个我就在「' + res.field.doc + '」里圈给你看：' : '告诉我是哪张单，我直接打开并圈给你看：' }}
+          </p>
           <div class="shotbar">
-            <button v-for="o in res.options || []" :key="o" class="chip" type="button" @click="submit(o + '的' + (res.field?.label || '') + '在哪填')">{{ o }}</button>
+            <button v-for="o in res.options || []" :key="o" class="chip" type="button" @click="pickOption(o)">{{ o }}</button>
           </div>
         </div>
 
@@ -575,6 +590,7 @@ function reset() {
   justify-content: flex-start;
 }
 .chip {
+  white-space: nowrap;
   border: 1px solid var(--line);
   background: var(--paper-2);
   color: var(--ink-2);

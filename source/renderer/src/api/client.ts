@@ -175,7 +175,7 @@ export const api = {
   run: <T = Record<string, unknown>>(body: RunPayload) => post<T>('/api/run', body),
   clearColumn: <T = Record<string, unknown>>(body: RunPayload) => post<T>('/api/clear-column', body),
   openForm: (path: string) => post<{ ok: boolean; file: string }>('/api/open-form', { path }),
-  ask: (q: string) => post<AskResponse>('/api/ask', { q }),
+  ask: (q: string, ctx?: { doc?: string; label?: string }) => post<AskResponse>('/api/ask', { q, ctx }),
   /** 主界面「可以问这些」：知识库里真有答案的题，随机给几条 */
   kbQuestions: (limit = 8) =>
     request<{ ok?: boolean; total?: number; items: { question: string; short: string; source: string }[] }>(
