@@ -77,6 +77,19 @@ export interface DbConfig {
   backupDir: string
 }
 
+export type ImplKind = 'plans' | 'reqs' | 'tests' | 'rules' | 'checklists'
+
+export interface ImplProject {
+  version: number
+  customer: string
+  db: string
+  server: string
+  goalDate: string
+  createdAt: string
+  updatedAt: string
+  steps: Record<string, { status?: string; note?: string; updatedAt?: string }>
+}
+
 export interface DbInfo {
   name: string
   state?: string
@@ -182,6 +195,23 @@ export const api = {
   installCopyStatus: () => request<InstallCopyStatus>('/api/install/copy-status'),
   installOpenFolder: (dir: string) => post<{ ok: boolean; dir: string }>('/api/install/open-folder', { dir }),
   installCopyCancel: () => post<{ ok: boolean }>('/api/install/copy-cancel', {}),
+
+  // 实施档案（方案 / 需求 / 用例 / 规则 / 点检表）
+  implProject: () => request<{ ok: boolean; project: ImplProject }>('/api/impl/project?what=project'),
+  implSaveProject: (patch: Partial<ImplProject>) =>
+    post<{ ok: boolean; project: ImplProject }>('/api/impl/project?what=project', { patch }),
+  implList: (kind: ImplKind) =>
+    request<{ ok: boolean; items: { id: string; title: string; status?: string; updatedAt: string }[] }>(
+      `/api/impl/?kind=${kind}`,
+    ),
+  implGet: (kind: ImplKind, id: string) =>
+    request<{ ok: boolean; item: Record<string, unknown> }>(`/api/impl/?kind=${kind}&id=${encodeURIComponent(id)}`),
+  implSave: (kind: ImplKind, id: string, item: Record<string, unknown>) =>
+    post<{ ok: boolean; item: Record<string, unknown> }>(`/api/impl/?kind=${kind}`, { id, item }),
+  implDelete: (kind: ImplKind, id: string) =>
+    request<{ ok: boolean; deleted: boolean }>(`/api/impl/?kind=${kind}&id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
 }
 
 export interface InstallCopyStatus {

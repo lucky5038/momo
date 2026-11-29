@@ -57,6 +57,7 @@ const sqlgen = require('./sqlgen')(sql);
 const chainBuilder = require('./chain');
 const fieldDict = require('./field-dict');
 const { createCleaningService, MASTER_TABLES } = require('./cleaning');
+const createImpl = require('./impl');
 const CLEANING_TEMPLATES_DIR = process.env.NB_CLEANING_TEMPLATES_DIR || path.join(BASE_DIR, 'cleaning', 'templates');
 const cleaningService = createCleaningService(BASE_DIR, { templatesDir: CLEANING_TEMPLATES_DIR });
 
@@ -336,6 +337,9 @@ async function handleChainPaths(req, res) {
 
 function sendJSON(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); }
 function readBody(req) { return new Promise((res, rej) => { let d = ''; req.on('data', c => d += c); req.on('end', () => res(d)); req.on('error', rej); }); }
+
+// 实施档案（方案/需求/用例/规则/点检表）落盘在 BASE_DIR\impl
+const IMPL = createImpl(BASE_DIR);
 
 function backupPathNow(cfg) {
   const ts = new Date().toISOString().replace(/[:.]/g, '_');
@@ -3015,6 +3019,9 @@ let server = null;
 
 function handleRequest(req, res) {
   const u = new URL(req.url, 'http://localhost');
+  if (u.pathname.startsWith('/api/impl/')) {
+    return IMPL.handle(req, res, u, { sendJSON, readBody });
+  }
   if (u.pathname.startsWith('/api/')) {
     const fn = router[u.pathname];
     if (!fn) return sendJSON(res, 404, { error: 'not found' });

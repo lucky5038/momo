@@ -8,6 +8,9 @@ import ColumnCombo from '../components/ColumnCombo.vue'
 import TriggersView from './TriggersView.vue'
 import { useAppStore } from '../stores/app'
 import { useCrossFillStore } from '../stores/crossfill'
+import { api } from '../api/client'
+import { errorMessage } from '../lib/error'
+import { toast } from '../lib/toast'
 
 /** 03 编码：页内两个标签「跨表带值 / 触发器」，两者同属编码阶段 */
 const view = ref<'run' | 'trg'>('run')
@@ -55,8 +58,72 @@ const previewHasNow = computed(() => colVisible(preview.value?.sample as Record<
 const probeHasSeq = computed(() => colVisible(probe.value?.sample as Record<string, unknown>[] | undefined, '序号'))
 const probeHasNow = computed(() => colVisible(probe.value?.sample as Record<string, unknown>[] | undefined, '现值'))
 
+/** 已保存的带值方案（存 %APPDATA%\N-B助手\impl\plans） */
+const plans = ref<{ id: string; title: string; updatedAt: string }[]>([])
+const planBusy = ref(false)
+
+function planTitle() {
+  const d = curDoc.value?.name || docId.value
+  const s = srcOptions.value.find((o) => o.id === srcId.value)?.name || srcId.value
+  return `${d} · ${tgtCol.value || '?'} ← ${s} · ${srcValCol.value || '?'}`
+}
+
+async function loadPlans() {
+  try {
+    const r = await api.implList('plans')
+    plans.value = (r.items || []).map((it) => ({ id: it.id, title: it.title, updatedAt: it.updatedAt }))
+  } catch {
+    plans.value = []
+  }
+}
+
+async function savePlan() {
+  if (!docId.value || !srcId.value || !tgtCol.value || !srcValCol.value) {
+    toast('先把目标、来源、列都选上再存方案', 'warn')
+    return
+  }
+  planBusy.value = true
+  try {
+    const id = `PLAN-${Date.now().toString(36).toUpperCase()}`
+    await api.implSave('plans', id, {
+      title: planTitle(),
+      docId: docId.value,
+      srcId: srcId.value,
+      tgtCol: tgtCol.value,
+      srcValCol: srcValCol.value,
+      force: force.value,
+      createTrigger: createTrigger.value,
+      mergeDisplay: mergeDisplay.value,
+    })
+    await loadPlans()
+    toast('方案已保存')
+  } catch (e) {
+    toast(errorMessage(e), 'err')
+  } finally {
+    planBusy.value = false
+  }
+}
+
+async function applyPlan(id: string) {
+  if (!id) return
+  try {
+    const r = await api.implGet('plans', id)
+    const p = r.item as Record<string, unknown>
+    if (p.docId) store.setDoc(String(p.docId))
+    if (p.srcId) store.setSrc(String(p.srcId))
+    if (p.tgtCol) store.setTgtCol(String(p.tgtCol))
+    if (p.srcValCol) store.setSrcValCol(String(p.srcValCol))
+    store.clearRunState()
+    toast(`已载入方案：${String(p.title || id)}`)
+  } catch (e) {
+    toast(errorMessage(e), 'err')
+  }
+}
+
+
 onMounted(async () => {
   if (!docs.value.length) await store.loadMeta()
+  void loadPlans()
   const doc = String(route.query.doc || '')
   const tgt = String(route.query.tgt || '')
   const src = String(route.query.src || '')
@@ -274,6 +341,16 @@ async function onExecute() {
     </div>
 
     <p v-if="message" class="status" :class="messageKind" role="status" aria-live="polite">{{ message }}</p>
+
+    <div class="planbar">
+      <span class="plan-label">方案</span>
+      <select class="plan-sel" :disabled="planBusy" @change="applyPlan(($event.target as HTMLSelectElement).value)">
+        <option value="">— 选一个已保存的方案 —</option>
+        <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.title }}</option>
+      </select>
+      <button class="btn ghost" type="button" :disabled="planBusy" @click="savePlan">另存为方案</button>
+      <span class="sub">存下来下次直接选，换客户也能复用同一套取数规则。</span>
+    </div>
 
     <div class="actionbar">
       <span class="sub">执行前自动备份；强制覆盖 / 触发器 / 合并在高级选项里。</span>
@@ -517,6 +594,35 @@ select:disabled {
   gap: 16px;
   padding: 10px 14px;
   border-top: 1px solid var(--line);
+}
+
+.planbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.plan-label {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  letter-spacing: 0.5px;
+}
+.plan-sel {
+  width: 320px;
+  padding: 6px 8px;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+}
+.planbar .sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btns {
