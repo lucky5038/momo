@@ -2934,6 +2934,15 @@ function askGuide(q) {
   };
 }
 
+const ASK_ABILITIES = [
+  { label: '打开单据', example: '帮我打开采购单' },
+  { label: '字段在哪填', example: '采购底稿的单号在哪填' },
+  { label: '单据在哪个菜单', example: '采购单在哪里' },
+  { label: '这张单是干嘛的', example: '进货单有什么用' },
+  { label: '某个流程怎么走', example: '销售怎么走' },
+  { label: '抛转/审核卡住了', example: '采购底稿抛转不了' }
+];
+
 async function handleAsk(req, res) {
   const t0 = Date.now();
   let body = {};
@@ -3066,6 +3075,7 @@ async function handleAsk(req, res) {
     return sendJSON(res, 200, {
       ok: true,
       intent: 'unknown',
+      abilities: ASK_ABILITIES,
       question: q,
       title: '这个问题我还不会查',
       summary: '我只做只读检查，目前能查下面这几类；你把问题换个说法也可以。',

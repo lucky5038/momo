@@ -297,7 +297,7 @@ function reset() {
           <button class="again" @click="reset">再问一个</button>
         </p>
 
-        <div v-if="res.kind !== 'kb'" class="card">
+        <div v-if="res.kind !== 'kb' && res.kind !== 'clarify'" class="card">
           <h3>{{ res.title }}</h3>
           <p class="strong">{{ res.summary }}</p>
         </div>
@@ -345,11 +345,17 @@ function reset() {
         </div>
 
         <div v-if="res.kind === 'clarify'" class="card">
-          <h4>{{ res.field?.doc && !res.field?.label ? '点一个字段' : '要先知道是哪张单' }}</h4>
+          <h4>
+            {{ res.field?.doc && !res.field?.label ? '「' + res.field.doc + '」的哪个字段？' : '是哪张单？' }}
+          </h4>
           <p class="sub">
-            {{ res.field?.doc && !res.field?.label ? '点一个我就在「' + res.field.doc + '」里圈给你看：' : '告诉我是哪张单，我直接打开并圈给你看：' }}
+            {{
+              res.field?.doc && !res.field?.label
+                ? '点一个，我直接打开这张单并把那个位置圈出来。'
+                : '点一张单，我打开它并圈给你看；也可以直接说「XX单的XX在哪填」。'
+            }}
           </p>
-          <div class="shotbar">
+          <div class="opts">
             <button v-for="o in res.options || []" :key="o" class="chip" type="button" @click="pickOption(o)">{{ o }}</button>
           </div>
         </div>
@@ -412,8 +418,18 @@ function reset() {
           </div>
         </div>
 
-        <div v-if="res.suggestions?.length" class="card">
-          <h4>你可以这样问</h4>
+        <div v-if="res.abilities?.length" class="card">
+          <h4>我现在能帮你这些</h4>
+          <ul class="ablist">
+            <li v-for="a in res.abilities" :key="a.label">
+              <span class="abl">{{ a.label }}</span>
+              <button class="chip sm" type="button" @click="submit(a.example)">{{ a.example }}</button>
+            </li>
+          </ul>
+        </div>
+
+        <div v-if="res.suggestions?.length && !res.abilities?.length" class="card">
+          <h4>你也可以直接问</h4>
           <div class="chips">
             <button v-for="s in res.suggestions" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
           </div>
@@ -429,6 +445,38 @@ function reset() {
 </template>
 
 <style scoped>
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.ablist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ablist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.abl {
+  flex: none;
+  min-width: 128px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.chip.sm {
+  font-size: 12.5px;
+  padding: 4px 10px;
+}
+
   .plan h3 { margin: 0 0 8px; font-size: 15px; color: var(--seal); }
   .plan .pmeta { margin: 0 0 10px; font-size: 12px; color: var(--ink-3); font-family: Consolas, monospace; }
   .plan .prow { display: flex; align-items: center; gap: 10px; }

@@ -302,6 +302,8 @@ export interface AskResponse {
   checks: AskCheck[]
   next: string[]
   suggestions?: string[]
+  /** 不会答时列出的能力清单（后端 ASK_ABILITIES） */
+  abilities?: { label: string; example: string }[]
   entries?: AskKbEntry[]
   /** 该去看哪个界面（后端按易助菜单快照给出的精确路径） */
   where?: string[]
