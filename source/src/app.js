@@ -58,6 +58,7 @@ const chainBuilder = require('./chain');
 const fieldDict = require('./field-dict');
 const { createCleaningService, MASTER_TABLES } = require('./cleaning');
 const createImpl = require('./impl');
+const createUi = require('./ui');
 const CLEANING_TEMPLATES_DIR = process.env.NB_CLEANING_TEMPLATES_DIR || path.join(BASE_DIR, 'cleaning', 'templates');
 const cleaningService = createCleaningService(BASE_DIR, { templatesDir: CLEANING_TEMPLATES_DIR });
 
@@ -340,6 +341,8 @@ function readBody(req) { return new Promise((res, rej) => { let d = ''; req.on('
 
 // 实施档案（方案/需求/用例/规则/点检表）落盘在 BASE_DIR\impl
 const IMPL = createImpl(BASE_DIR);
+// 界面取证（L1）：截当前易助窗口，给诊断结论配证据
+const UI = createUi({ runPS, baseDir: BASE_DIR });
 
 function backupPathNow(cfg) {
   const ts = new Date().toISOString().replace(/[:.]/g, '_');
@@ -2433,9 +2436,12 @@ async function handleAsk(req, res) {
   }
   const q = String(body.q || '').trim();
   if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
-  // 先问知识库（题库/规则/经验说法）：知识库是有出处的原题，命中就直接答，优先级高于关键词诊断
+  // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
   const kbHits = askKb(q, 1);
-  if (kbHits.length) {
+  const hitFirst = ASK_INTENTS.find(function (it) {
+    return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });
+  });
+  if (!hitFirst && kbHits.length) {
     return sendJSON(res, 200, {
       ok: true,
       kind: 'kb',
@@ -2472,6 +2478,7 @@ async function handleAsk(req, res) {
     out.ok = true;
     out.intent = hit.id;
     out.question = q;
+    if (kbHits.length) out.kbEntries = kbHits;
     out.elapsedMs = Date.now() - t0;
     sendJSON(res, 200, out);
   } catch (e) {
@@ -3021,6 +3028,9 @@ function handleRequest(req, res) {
   const u = new URL(req.url, 'http://localhost');
   if (u.pathname.startsWith('/api/impl/')) {
     return IMPL.handle(req, res, u, { sendJSON, readBody });
+  }
+  if (u.pathname.startsWith('/api/ui/')) {
+    return UI.handle(req, res, u, { sendJSON });
   }
   if (u.pathname.startsWith('/api/')) {
     const fn = router[u.pathname];

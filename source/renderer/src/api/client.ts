@@ -196,6 +196,10 @@ export const api = {
   installOpenFolder: (dir: string) => post<{ ok: boolean; dir: string }>('/api/install/open-folder', { dir }),
   installCopyCancel: () => post<{ ok: boolean }>('/api/install/copy-cancel', {}),
 
+  // 界面取证（L1）：截当前易助窗口，给诊断结论配证据
+  uiCapture: () =>
+    post<{ ok: boolean; title?: string; w?: number; h?: number; url?: string; error?: string }>('/api/ui/capture', {}),
+
   // 实施档案（方案 / 需求 / 用例 / 规则 / 点检表）
   implProject: () => request<{ ok: boolean; project: ImplProject }>('/api/impl/project?what=project'),
   implSaveProject: (patch: Partial<ImplProject>) =>
@@ -281,5 +285,7 @@ export interface AskResponse {
   next: string[]
   suggestions?: string[]
   entries?: AskKbEntry[]
+  /** 实时诊断结果里附带的题库条目（有出处，作补充） */
+  kbEntries?: AskKbEntry[]
   elapsedMs?: number
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRouter } from 'vue-router'
 import { api, type AskKbEntry, type AskResponse } from '../api/client'
@@ -13,6 +13,35 @@ const res = ref<AskResponse | null>(null)
 const err = ref('')
 const route = useRoute()
 const router = useRouter()
+
+/** L1 取证：告诉用户去哪个界面看，并能截一张当前易助窗口作为证据 */
+const GUIDE: Record<string, string> = {
+  'draft-throw': '采购底稿维护 → 底稿列表（看「审核」列）→ 审核后再到 采购单 → 抛转',
+  'pending-approvals': '进货管理 → 进货单；采购底稿维护 → 底稿列表；两个界面的单据「状态」列就是要看的',
+}
+const guide = computed(() => GUIDE[String(res.value?.intent || '')] || '系统设置 → 数据库连接（先确认连的是哪个账套）')
+const shooting = ref(false)
+const shotMsg = ref('')
+const shotUrl = ref('')
+
+async function shoot() {
+  shooting.value = true
+  shotMsg.value = ''
+  try {
+    const r = await api.uiCapture()
+    if (r.ok && r.url) {
+      shotUrl.value = r.url
+      shotMsg.value = `已抓到「${r.title || '易助'}」 ${r.w}×${r.h}`
+    } else {
+      shotUrl.value = ''
+      shotMsg.value = r.error || '没抓到，先把易助打开'
+    }
+  } catch (e) {
+    shotMsg.value = errorMessage(e)
+  } finally {
+    shooting.value = false
+  }
+}
 
 /** 一句话带值：把「进货单 960 带 采购单 单号」解析成带值配置 */
 interface XfPlan {
@@ -235,6 +264,28 @@ function reset() {
           </div>
         </div>
 
+        <div v-if="res.kind !== 'kb' && res.intent !== 'unknown'" class="card">
+          <h4>在哪儿看</h4>
+          <p class="where">{{ guide }}</p>
+          <div class="shotbar">
+            <button class="btn ghost small" type="button" :disabled="shooting" @click="shoot">
+              {{ shooting ? '截图...' : '截一张易助当前界面' }}
+            </button>
+            <span v-if="shotMsg" class="sub">{{ shotMsg }}</span>
+          </div>
+          <img v-if="shotUrl" class="shot" :src="shotUrl" alt="易助当前界面截图" />
+        </div>
+
+        <div v-if="res.kind !== 'kb' && res.kbEntries?.length" class="card">
+          <h4>知识库里也有一条</h4>
+          <div v-for="(e, i) in res.kbEntries" :key="i" class="kbmini">
+            <ul class="kansBig">
+              <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
+            </ul>
+            <p v-if="e.note" class="ksrc"><span class="ktag">{{ e.note }}</span></p>
+          </div>
+        </div>
+
         <div v-if="res.suggestions?.length" class="card">
           <h4>你可以这样问</h4>
           <div class="chips">
@@ -255,6 +306,29 @@ function reset() {
   .plan h3 { margin: 0 0 8px; font-size: 15px; color: var(--seal); }
   .plan .pmeta { margin: 0 0 10px; font-size: 12px; color: var(--ink-3); font-family: Consolas, monospace; }
   .plan .prow { display: flex; align-items: center; gap: 10px; }
+.where {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+.shotbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.btn.small {
+  padding: 5px 12px;
+  font-size: 12.5px;
+}
+.shot {
+  display: block;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  box-shadow: 0 2px 10px rgba(28, 27, 25, 0.06);
+}
 .ask {
   flex: 1;
   min-height: 100%;
