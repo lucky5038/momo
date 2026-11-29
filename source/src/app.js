@@ -2485,13 +2485,62 @@ function askFieldWherePickDocs(q) {
   return sorted.filter(function (d) { return q.indexOf(String(d.name)) >= 0; }).slice(0, 2);
 }
 
+function cleanName(s0) {
+  let s = String(s0 || '').trim();
+  s = s.replace(/^(请问|帮我|帮忙|麻烦|那个|这个|一下|把)/, '');
+  s = s.replace(/(吧|啊|呢|哦|呀|谢谢|了|一下)$/g, '');
+  return s.trim();
+}
+
+const OPEN_RE = /(?:帮我|帮忙|麻烦)?\s*(?:打开|打开一下|开一下|启动|弹出)\s*([\u4e00-\u9fa5A-Za-z0-9]{2,14})/;
+
+async function askOpenDoc(q) {
+  const m = OPEN_RE.exec(q);
+  if (!m) return null;
+  const name = cleanName(m[1]);
+  if (name.length < 2) return null;
+  const hits = menuSearch(name, 3);
+  if (!hits.length) return null;
+  const best = hits[0];
+  if (!best.code) {
+    return {
+      kind: 'open',
+      title: '没找到可打开的单据：' + best.name,
+      summary: '「' + best.name + '」这个菜单没有程序代号，我打不开它。你可以按下面的路径手动点。',
+      menu: { name: best.name, code: '', full: best.full || best.name },
+      others: hits.slice(1).map(function (h) { return h.full || h.name; }),
+      url: '',
+      note: '',
+      checks: [],
+      next: [],
+      suggestions: []
+    };
+  }
+  let r = null;
+  try { r = await UI.locate(best.code, best.name, 'open'); } catch (e) { r = { ok: false, error: e.message }; }
+  const okOpen = !!(r && r.ok);
+  return {
+    kind: 'open',
+    title: '已打开：' + best.name,
+    summary: okOpen
+      ? '已经在易助里帮你打开了「' + best.name + '」；没看到就看看任务栏或者上方的标签页。'
+      : '没能自动打开（' + ((r && r.error) || '原因不明') + '），按下面的路径手动点开也一样。',
+    menu: { name: best.name, code: best.code, full: best.full || menuPath(best.code) || best.name },
+    others: hits.slice(1).map(function (h) { return h.full || h.name; }),
+    url: okOpen ? '/api/ui/open.png?t=' + Date.now() : '',
+    note: okOpen ? '' : ((r && r.error) || ''),
+    checks: [],
+    next: [],
+    suggestions: []
+  };
+}
+
 async function askFieldWhere(q) {
   const FILL_RE = /(在\s*哪|在哪里|在哪儿|怎么填|怎么录|怎么输入|在哪维护|在哪里维护)/;
   const idx = q.search(FILL_RE);
   if (idx <= 0) return null;
   const head = q.slice(0, idx).replace(/[，,。？?\s]+$/, '');
   const docs = askFieldWherePickDocs(q);
-  if (!docs.length) return null;
   let label = head;
   for (const d of docs) {
     if (label.indexOf(String(d.name)) >= 0) {
@@ -2501,6 +2550,26 @@ async function askFieldWhere(q) {
   }
   label = label.replace(/^(请问|那个|这个|一下)/, '').replace(/^的/, '').replace(/的$/, '').trim();
   if (label.length < 2) return null;
+  if (!docs.length) {
+    // 问句里没提单据：反问他哪张单，别硬猜
+    const COMMON = ['采购底稿', '采购单', '进货单', '销货单', '订单', '请购单'];
+    const menuAll = loadMenu() || [];
+    const options = COMMON.filter(function (nm) {
+      return menuAll.some(function (it) { return it.name === nm; });
+    });
+    return {
+      kind: 'clarify',
+      title: '哪张单的「' + label + '」？',
+      summary: '「' + label + '」好几张单里都有，告诉我是哪张，我直接打开并圈给你看。',
+      field: { label: label },
+      options: options.length ? options : ['采购底稿', '采购单', '进货单'],
+      url: '',
+      note: '',
+      checks: [],
+      next: [],
+      suggestions: []
+    };
+  }
   for (const d of docs) {
     let fields = [];
     try {
@@ -2547,7 +2616,7 @@ async function askMenuWhere(q) {
   if (M) {
     name = M[1];
   } else {
-    const M2 = /([\u4e00-\u9fa5A-Za-z0-9]{2,14})\s*在\s*哪\s*[？?]?$/.exec(q);
+    const M2 = /([\u4e00-\u9fa5A-Za-z0-9]{2,14})\s*(?:在\s*哪\s*里?|在\s*哪\s*儿|在哪个地方)\s*[？?]?$/.exec(q);
     if (!M2) return null;
     name = M2[1];
     exactOnly = true;
@@ -2582,6 +2651,7 @@ async function askMenuWhere(q) {
 const ASK_GUIDES = [
   {
     id: 'install-client',
+    actionLabel: '打开安装页',
     test: /装客户|客户端怎么装|怎么装|装系统|安装易助/,
     title: '客户机安装：直接拷服务器那份就行',
     path: '/install',
@@ -2596,6 +2666,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'db-fail',
+    actionLabel: '打开系统设置',
     test: /连不上|连不了|连接失败|打不开数据库|数据库连不/,
     title: '连不上库：先确认三件事',
     path: '/settings',
@@ -2609,6 +2680,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'clean-fail',
+    actionLabel: '打开数据清洗',
     test: /清洗|导入失败|导不进去|模板/,
     title: '数据清洗：先选模板，再看校验',
     path: '/clean',
@@ -2623,6 +2695,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'base-data',
+    actionLabel: '打开 05 培训',
     test: /基础资料|主数据|建档|客户信息|供应商信息|商品信息/,
     title: '主数据：客户 / 供应商 / 商品，先建这三样',
     path: '/train',
@@ -2637,6 +2710,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'sale-flow',
+    actionLabel: '打开 05 培训',
     test: /销售|销货|接单|报价|出货/,
     title: '销售：报价 → 订单 → 销货 → 应收',
     path: '/train',
@@ -2652,6 +2726,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'stock-count',
+    actionLabel: '打开 05 培训',
     test: /盘点|盘盈亏|盘库/,
     title: '库存盘点：向导 → 盘点单 → 盈亏调整',
     path: '/train',
@@ -2666,6 +2741,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'stock-io',
+    actionLabel: '打开 05 培训',
     test: /库存交易|入库|出库|调拨|移转|盘盈亏/,
     title: '库存异动：入库 / 出库 / 移转',
     path: '/train',
@@ -2680,6 +2756,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'mfg-flow',
+    actionLabel: '打开 05 培训',
     test: /生产|工单|领料|完工|制造/,
     title: '生产：工单 → 领料 → 完工入库',
     path: '/train',
@@ -2694,6 +2771,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'cash-bank',
+    actionLabel: '打开 05 培训',
     test: /银行对账|现金|票据|银行/,
     title: '现金银行：对账单 → 银行对账',
     path: '/train',
@@ -2707,6 +2785,7 @@ const ASK_GUIDES = [
   },
   {
     id: 'ar-ap',
+    actionLabel: '打开 05 培训',
     test: /应收|应付|收款|付款/,
     title: '应收应付：开账 → 对账 → 收付款',
     path: '/train',
@@ -2732,6 +2811,7 @@ function askGuide(q) {
     steps: g.steps,
     where: g.where,
     path: g.path,
+    actionLabel: g.actionLabel || '去这个页面',
     checks: [],
     next: [],
     suggestions: []
@@ -2749,6 +2829,17 @@ async function handleAsk(req, res) {
   }
   const q = String(body.q || '').trim();
   if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
+  // 「打开X」「帮我打开X」：直接去易助里把它打开
+  try {
+    const openOut = await askOpenDoc(q);
+    if (openOut) {
+      openOut.ok = true;
+      openOut.intent = 'open';
+      openOut.question = q;
+      openOut.elapsedMs = Date.now() - t0;
+      return sendJSON(res, 200, openOut);
+    }
+  } catch (e) { /* 落回常规 */ }
   // 「XX 在哪填」：先答这个，再谈诊断/题库
   try {
     const fieldOut = await askFieldWhere(q);

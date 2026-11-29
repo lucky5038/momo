@@ -281,6 +281,7 @@ export interface AskCheck {
 
 export interface AskKbEntry {
   kind?: string
+  options?: string[]
   question: string
   questionRaw?: string
   answer: string[]
@@ -313,6 +314,10 @@ export interface AskResponse {
   others?: string[]
   /** kind='guide' 时：照着做的步骤 + 去哪个页面 */
   steps?: string[]
+  /** kind='guide' 时：按钮文案 */
+  actionLabel?: string
+  /** kind='clarify' 时：反问哪张单，给出候选 */
+  options?: string[]
   path?: string
   url?: string
   note?: string

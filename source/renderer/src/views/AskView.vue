@@ -304,6 +304,22 @@ function reset() {
           </div>
         </div>
 
+        <div v-if="res.kind === 'open'" class="card">
+          <h4>已经帮你打开</h4>
+          <p class="strong">{{ res.menu?.full }}</p>
+          <ImageZoom v-if="res.url" class="shotbox" :src="res.url" alt="已打开的单据" />
+          <p v-if="res.note" class="sub">{{ res.note }}</p>
+          <p v-if="res.others?.length" class="sub">也可能是：{{ res.others.join('；') }}</p>
+        </div>
+
+        <div v-if="res.kind === 'clarify'" class="card">
+          <h4>要先知道是哪张单</h4>
+          <p class="sub">告诉我是哪张单，我直接打开并圈给你看：</p>
+          <div class="shotbar">
+            <button v-for="o in res.options || []" :key="o" class="chip" type="button" @click="submit(o + '的' + (res.field?.label || '') + '在哪填')">{{ o }}</button>
+          </div>
+        </div>
+
         <div v-if="res.kind === 'menu'" class="card">
           <h4>在哪儿打开</h4>
           <p class="strong">{{ res.menu?.full }}</p>
@@ -315,7 +331,7 @@ function reset() {
           <h4>照着做</h4>
           <p v-for="(s, i) in res.steps || []" :key="i" class="step">{{ i + 1 }}. {{ s }}</p>
           <div class="shotbar">
-            <button class="btn ghost small" type="button" @click="goPage(res.path)">去这个页面</button>
+            <button class="btn ghost small" type="button" @click="goPage(res.path)">{{ res.actionLabel || '去这个页面' }}</button>
           </div>
         </div>
 
@@ -328,7 +344,7 @@ function reset() {
           <p v-if="res.note" class="sub">{{ res.note }}</p>
         </div>
 
-        <div v-if="res.kind !== 'kb' && res.kind !== 'field' && res.kind !== 'menu' && res.kind !== 'guide' && res.intent !== 'unknown'" class="card">
+        <div v-if="res.kind !== 'kb' && res.kind !== 'field' && res.kind !== 'menu' && res.kind !== 'guide' && res.kind !== 'open' && res.kind !== 'clarify' && res.intent !== 'unknown'" class="card">
           <h4>在哪儿看</h4>
           <ul class="whereList">
             <li v-for="(g, i) in guideList" :key="i">
