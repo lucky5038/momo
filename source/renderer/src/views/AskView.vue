@@ -61,7 +61,7 @@ async function markMenu(code: string) {
   try {
     const r = await api.uiLocate(code)
     if (r.ok && r.url) {
-      markUrl.value = r.urlZoom || r.url
+      markUrl.value = r.url || r.urlZoom || ''
       markFull.value = r.url || ''
       markMsg.value = `已在「${r.name || code}」上圈出来`
     } else {
@@ -390,6 +390,9 @@ function reset() {
 .shot {
   display: block;
   max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  margin: 0 auto;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   box-shadow: 0 2px 10px rgba(28, 27, 25, 0.06);

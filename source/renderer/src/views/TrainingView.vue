@@ -69,7 +69,7 @@ async function markDoc() {
   try {
     const r = await api.uiLocate(code)
     if (r.ok && r.url) {
-      markUrl.value = r.urlZoom || r.url
+      markUrl.value = r.url || r.urlZoom || ''
       markFull.value = r.url || ''
       markMsg.value = `已圈出「${r.name || code}」`
     } else {
@@ -457,10 +457,14 @@ function pick(key: string) {
 }
 .markshot {
   display: block;
-  width: 100%;
-  margin-top: 8px;
+  max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  margin: 6px auto 0;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
+  box-shadow: 0 2px 10px rgba(28, 27, 25, 0.06);
+  cursor: zoom-in;
 }
 .linkish {
   display: inline-block;
