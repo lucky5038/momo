@@ -285,6 +285,8 @@ export interface AskResponse {
   next: string[]
   suggestions?: string[]
   entries?: AskKbEntry[]
+  /** 该去看哪个界面（后端按易助菜单快照给出的精确路径） */
+  where?: string[]
   /** 实时诊断结果里附带的题库条目（有出处，作补充） */
   kbEntries?: AskKbEntry[]
   elapsedMs?: number

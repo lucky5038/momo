@@ -14,12 +14,11 @@ const err = ref('')
 const route = useRoute()
 const router = useRouter()
 
-/** L1 取证：告诉用户去哪个界面看，并能截一张当前易助窗口作为证据 */
-const GUIDE: Record<string, string> = {
-  'draft-throw': '采购底稿维护 → 底稿列表（看「审核」列）→ 审核后再到 采购单 → 抛转',
-  'pending-approvals': '进货管理 → 进货单；采购底稿维护 → 底稿列表；两个界面的单据「状态」列就是要看的',
-}
-const guide = computed(() => GUIDE[String(res.value?.intent || '')] || '系统设置 → 数据库连接（先确认连的是哪个账套）')
+/** L1 取证：菜单路径以后端下发的 where 为准（来自易助菜单快照，程序代号可核对） */
+const guideList = computed(() => {
+  const w = res.value?.where
+  return Array.isArray(w) && w.length ? w : ['系统设置 → 数据库连接（先确认连的是哪个账套）']
+})
 const shooting = ref(false)
 const shotMsg = ref('')
 const shotUrl = ref('')
@@ -266,7 +265,9 @@ function reset() {
 
         <div v-if="res.kind !== 'kb' && res.intent !== 'unknown'" class="card">
           <h4>在哪儿看</h4>
-          <p class="where">{{ guide }}</p>
+          <ul class="whereList">
+          <li v-for="(g, i) in guideList" :key="i">{{ g }}</li>
+        </ul>
           <div class="shotbar">
             <button class="btn ghost small" type="button" :disabled="shooting" @click="shoot">
               {{ shooting ? '截图...' : '截一张易助当前界面' }}
@@ -306,6 +307,16 @@ function reset() {
   .plan h3 { margin: 0 0 8px; font-size: 15px; color: var(--seal); }
   .plan .pmeta { margin: 0 0 10px; font-size: 12px; color: var(--ink-3); font-family: Consolas, monospace; }
   .plan .prow { display: flex; align-items: center; gap: 10px; }
+.whereList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--ink-2);
+}
+.whereList li {
+  margin: 0;
+}
 .where {
   margin: 4px 0 10px;
   font-size: 13px;

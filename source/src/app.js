@@ -341,6 +341,42 @@ function readBody(req) { return new Promise((res, rej) => { let d = ''; req.on('
 
 // 实施档案（方案/需求/用例/规则/点检表）落盘在 BASE_DIR\impl
 const IMPL = createImpl(BASE_DIR);
+
+/** 易助菜单快照（source/kb/menu.json）：程序代号 → 菜单路径，用于「在哪儿看」给出精确路径 */
+let menuCache = null;
+function loadMenu() {
+  if (menuCache) return menuCache;
+  const file = path.join(__dirname, '..', 'kb', 'menu.json');
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    menuCache = Array.isArray(j.items) ? j.items : [];
+  } catch (e) {
+    menuCache = [];
+  }
+  return menuCache;
+}
+function menuSearch(q, limit) {
+  const key = String(q || '').toLowerCase();
+  if (!key) return [];
+  const hits = [];
+  for (const it of loadMenu()) {
+    const name = String(it.name || '');
+    const full = String(it.full || name);
+    let score = 0;
+    if (name === q) score = 100;
+    else if (name.toLowerCase() === key) score = 95;
+    else if (name.includes(q)) score = 80 - name.length / 10;
+    else if (full.includes(q)) score = 60 - full.length / 20;
+    if (score > 0) hits.push({ ...it, score });
+  }
+  hits.sort((a, b) => b.score - a.score || a.name.length - b.name.length);
+  return hits.slice(0, limit);
+}
+/** 按程序代号取菜单路径，如 PURCC03 → 采购管理 → 采购管理 → 采购底稿 */
+function menuPath(code) {
+  const hit = loadMenu().find((it) => it.code === code);
+  return hit ? hit.full : '';
+}
 // 界面取证（L1）：截当前易助窗口，给诊断结论配证据
 const UI = createUi({ runPS, baseDir: BASE_DIR });
 
@@ -2112,12 +2148,21 @@ const ASK_INTENTS = [
   {
     id: 'draft-throw',
     title: '采购底稿转不出采购单',
-    keywords: ['抛转', '抛不出去', '抛不了', '转采购单', '采购底稿', '底稿']
+    keywords: ['抛转', '抛不出去', '抛不了', '转采购单', '采购底稿', '底稿'],
+    where: [
+      '采购管理 → 采购管理 → 采购底稿（PURCC03）：看「审核」列是否已审核',
+      '采购管理 → 采购管理 → 采购单（PURCC04）：点「取单 / 抛转」把底稿拉进来'
+    ]
   },
   {
     id: 'pending-approvals',
     title: '还有哪些单据卡在未审核',
-    keywords: ['审核不了', '审核不过', '没审核', '未审核', '卡住', '待审']
+    keywords: ['审核不了', '审核不过', '没审核', '未审核', '卡住', '待审'],
+    where: [
+      '采购管理 → 采购入库 → 进货单（PURJC06）',
+      '采购管理 → 采购管理 → 采购底稿（PURCC03）',
+      '工具 → 异常排除工具 → 采购 → 未审核单据检查（PURUQ01）'
+    ]
   }
 ];
 
@@ -2479,6 +2524,7 @@ async function handleAsk(req, res) {
     out.intent = hit.id;
     out.question = q;
     if (kbHits.length) out.kbEntries = kbHits;
+    out.where = hit.where || [];
     out.elapsedMs = Date.now() - t0;
     sendJSON(res, 200, out);
   } catch (e) {
@@ -3031,6 +3077,12 @@ function handleRequest(req, res) {
   }
   if (u.pathname.startsWith('/api/ui/')) {
     return UI.handle(req, res, u, { sendJSON });
+  }
+  if (u.pathname === '/api/menu') {
+    const q = (u.searchParams.get('q') || '').trim();
+    const limit = Math.min(Number(u.searchParams.get('limit')) || 8, 30);
+    const items = q ? menuSearch(q, limit) : loadMenu().slice(0, limit);
+    return sendJSON(res, 200, { ok: true, total: loadMenu().length, items });
   }
   if (u.pathname.startsWith('/api/')) {
     const fn = router[u.pathname];
