@@ -2544,13 +2544,22 @@ function psQuote(v) {
 
 /** 用 -EncodedCommand 跑 PowerShell，避免中文路径/引号在命令行里被吃掉 */
 function runPS(script, timeout = 60000) {
-  // 注意：不能走 exec()——它会套一层 cmd.exe，命令总长超过 8191 字符就被截断
-  // （-EncodedCommand 的 base64 很容易超），而且中文报错会被代码页弄成乱码。
+  // 走临时 .ps1 + -File：-EncodedCommand 的 base64 会撞 Windows 命令行长度上限（ENAMETOOLONG），
+  // exec() 又会套 cmd.exe（8191 字符截断）。临时文件写 UTF-8 BOM，中文才不乱码。
   return new Promise((resolve) => {
-    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    let file = '';
+    try {
+      const dir = path.join(require('os').tmpdir(), 'nb-ps');
+      fs.mkdirSync(dir, { recursive: true });
+      file = path.join(dir, 'job-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.ps1');
+      fs.writeFileSync(file, '\ufeff' + script, 'utf8');
+    } catch (e) {
+      resolve({ ok: false, stdout: '', stderr: String((e && e.message) || e), error: '写临时脚本失败' });
+      return;
+    }
     const child = spawn(
       'powershell',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file],
       { windowsHide: true }
     );
     let out = '';
@@ -2559,6 +2568,9 @@ function runPS(script, timeout = 60000) {
     const finish = (code) => {
       if (done) return;
       done = true;
+      try {
+        fs.unlinkSync(file);
+      } catch (_) {}
       resolve({
         ok: code === 0,
         stdout: out.trim(),

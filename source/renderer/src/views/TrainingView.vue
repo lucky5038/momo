@@ -60,18 +60,19 @@ function codeOf(text: string): string {
 
 async function markDoc() {
   const code = codeOf(doc.value?.menu || '')
-  if (!code) {
-    markMsg.value = '这个单据没有程序代号，标不了'
+  const name = selectedName.value || ''
+  if (!code && !name) {
+    markMsg.value = '这个单据没有程序代号，也拿不到名称，标不了'
     return
   }
   marking.value = true
   markMsg.value = ''
   try {
-    const r = await api.uiLocate(code)
+    const r = await api.uiLocate(code, name)
     if (r.ok && r.url) {
       markUrl.value = r.url || r.urlZoom || ''
       markFull.value = r.url || ''
-      markMsg.value = `已圈出「${r.name || code}」`
+      markMsg.value = `已圈出「${r.name || code || name}」`
     } else {
       markUrl.value = ''
       markMsg.value = r.error || '没标出来，先把易助主界面打开'

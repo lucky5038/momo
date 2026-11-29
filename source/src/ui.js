@@ -121,23 +121,134 @@ $w2 = New-Object NBLocate+RECT; [void][NBLocate]::GetWindowRect($menu, [ref]$w2)
 $doc = [NBLocate]::GetDoc($menu)
 if ($null -eq $doc) { Write-Output '{"ok":false,"error":"读不到菜单内容"}'; exit 0 }
 $code = '__CODE__'
-function Find-Leaf($d, $c) {
+$want = '__NAME__'
+function Find-Leaf($d, $c, $n) {
   $col = $d.getElementsByTagName('a')
-  for ($i = 0; $i -lt $col.length; $i++) {
-    $a = $col.item($i); $h = ''
-    try { $h = [string]$a.href } catch { }
-    if ($h.Contains('[' + $c + ']')) { return $a }
+  if ($c -ne '') {
+    for ($i = 0; $i -lt $col.length; $i++) {
+      $a = $col.item($i); $h = ''
+      try { $h = [string]$a.href } catch { }
+      if ($h.Contains('[' + $c + ']')) { return $a }
+    }
+  }
+  if ($n -ne '') {
+    for ($i = 0; $i -lt $col.length; $i++) {
+      $a = $col.item($i); $t = ''
+      try { $t = ([string]$a.innerText).Trim() } catch { }
+      if ($t -eq $n) { return $a }
+    }
+    for ($i = 0; $i -lt $col.length; $i++) {
+      $a = $col.item($i); $t = ''
+      try { $t = ([string]$a.innerText).Trim() } catch { }
+      if ($t.Contains($n)) { return $a }
+    }
   }
   return $null
 }
-$leaf = Find-Leaf $doc $code
-if ($null -eq $leaf) { Write-Output '{"ok":false,"error":"菜单里没找到这个程序代号"}'; exit 0 }
+$leaf = Find-Leaf $doc $code $want
+if ($null -eq $leaf) { Write-Output '{"ok":false,"error":"菜单里没找到这个单据（代号或名称都对不上）"}'; exit 0 }
 function Get-RectOf($el) {
   $r = $el.getBoundingClientRect()
   return @{ l = [double]$r.left; t = [double]$r.top; w = ([double]$r.right - [double]$r.left); h = ([double]$r.bottom - [double]$r.top) }
 }
+function Get-Folders($lf) {
+  $out = New-Object System.Collections.ArrayList
+  $li = $lf.parentNode
+  for ($k = 0; $k -lt 9; $k++) {
+    if ($null -eq $li) { break }
+    $ul = $li.parentNode
+    if ($null -eq $ul) { break }
+    $uc = ''; try { $uc = [string]$ul.className } catch { }
+    if ($uc.Contains('scroll')) { break }
+    $prev = $ul.previousSibling; $g = 0
+    while ($null -ne $prev -and $g -lt 12) {
+      $tag = ''; try { $tag = [string]$prev.tagName } catch { }
+      if ($tag.ToUpper() -eq 'LI') { break }
+      $prev = $prev.previousSibling; $g++
+    }
+    if ($null -eq $prev) { break }
+    [void]$out.Insert(0, @{ li = $prev; ul = $ul })
+    $li = $prev
+  }
+  return $out
+}
 $r = Get-RectOf $leaf
 if ($r.w -le 0) {
+  for ($round = 0; $round -lt 6; $round++) {
+    $doc = [NBLocate]::GetDoc($menu)
+    $leaf = Find-Leaf $doc $code $want
+    if ($null -eq $leaf) { break }
+    $r = Get-RectOf $leaf
+    if ($r.w -gt 0) { break }
+    $folders = Get-Folders $leaf
+    if ($folders.Count -eq 0) { break }
+
+    foreach ($f in $folders) {
+      try { $f.ul.setAttribute('show', 'true') } catch { }
+      try { $f.ul.style.display = 'block' } catch { }
+      $pc = ''; try { $pc = [string]$f.li.className } catch { }
+      if (-not $pc.Contains('open')) { try { $f.li.className = ($pc + ' open').Trim() } catch { } }
+    }
+    Start-Sleep -Milliseconds 300
+    $doc = [NBLocate]::GetDoc($menu)
+    $leaf = Find-Leaf $doc $code $want
+    if ($null -ne $leaf -and (Get-RectOf $leaf).w -gt 0) { $r = Get-RectOf $leaf; break }
+
+    [void][NBLocate]::SetForegroundWindow($main)
+    Start-Sleep -Milliseconds 150
+    $clicked = $false
+    foreach ($f in $folders) {
+      $fc = ''; try { $fc = [string]$f.li.className } catch { }
+      if ($fc.Contains('open')) { continue }
+      $fr = Get-RectOf $f.li
+      if ($fr.w -le 0) { continue }
+      $mx = $w2.Left + $fr.l + 24
+      $my = $w2.Top + $fr.t + ($fr.h / 2)
+      [void][NBLocate]::SetCursorPos([int]$mx, [int]$my)
+      Start-Sleep -Milliseconds 120
+      [NBLocate]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+      [NBLocate]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+      $clicked = $true
+      Start-Sleep -Milliseconds 700
+      break
+    }
+    if (-not $clicked) { break }
+    $doc = [NBLocate]::GetDoc($menu)
+    $leaf = Find-Leaf $doc $code $want
+    if ($null -ne $leaf) { $r = Get-RectOf $leaf }
+  }
+  for ($try = 0; $try -lt 4; $try++) {
+    $doc = [NBLocate]::GetDoc($menu)
+    $leaf = Find-Leaf $doc $code $want
+    if ($null -eq $leaf) { break }
+    $r = Get-RectOf $leaf
+    if ($r.w -le 0) { break }
+    $vh = 900; try { $vh = [int]$doc.documentElement.clientHeight } catch { }
+    if ($vh -le 0) { $vh = 900 }
+    if ($r.t -lt ($vh - 60) -and $r.t -gt 4) { break }
+    $delta = [int]$r.t - [int]($vh / 2)
+    $moved = $false
+    $n = $leaf
+    for ($m = 0; $m -lt 10; $m++) {
+      $n = $n.parentNode
+      if ($null -eq $n) { break }
+      $sh = 0; $ch = 0
+      try { $sh = [int]$n.scrollHeight; $ch = [int]$n.clientHeight } catch { }
+      if ($sh -gt $ch -and $ch -gt 100) {
+        $before = 0; try { $before = [int]$n.scrollTop } catch { }
+        try { $n.scrollTop = $before + $delta } catch { }
+        try { if ([int]$n.scrollTop -ne $before) { $moved = $true } } catch { }
+        break
+      }
+    }
+    if (-not $moved) { try { $doc.parentWindow.scrollBy(0, $delta); $moved = $true } catch { } }
+    if (-not $moved) { break }
+    Start-Sleep -Milliseconds 350
+  }
+  $doc = [NBLocate]::GetDoc($menu)
+  $leaf = Find-Leaf $doc $code $want
+  if ($null -ne $leaf) { $r = Get-RectOf $leaf }
+}if ($r.w -le 0) {
   # 不点菜单（点会触发 click0 → 宿主打开单据、可能弹窗）；按 MenuTree.js 的规则直接改属性：
   # 子菜单是 <UL show="true" style="display:block">，上一层 <LI> 加 open 类
   for ($round = 0; $round -lt 4; $round++) {
@@ -202,7 +313,19 @@ if ($r.w -le 0) {
   $r = Get-RectOf $leaf
 }
 if ($r.w -le 0) { Write-Output '{"ok":false,"error":"这个菜单在更深的层级，程序没能自动展开；请先在易助左侧菜单手动点开它所在的分组，再点一次「在易助里标出来」"}'; exit 0 }
+# 收尾：把目标滚进可视区再量一次，保证红框落在截图里
+$doc = [NBLocate]::GetDoc($menu)
+$leaf = Find-Leaf $doc $code $want
+if ($null -ne $leaf) {
+  try { $leaf.scrollIntoView($true) } catch { }
+  Start-Sleep -Milliseconds 400
+  $doc = [NBLocate]::GetDoc($menu)
+  $leaf = Find-Leaf $doc $code $want
+  if ($null -ne $leaf) { $r = Get-RectOf $leaf }
+}
 $W = $w1.Right - $w1.Left; $H = $w1.Bottom - $w1.Top
+if ($r.w -le 0) { Write-Output '{"ok":false,"error":"这个菜单在更深的层级，程序没能自动展开；请先在易助左侧菜单手动点开它所在的分组，再点一次「在易助里标出来」"}'; exit 0 }
+if ($r.t -lt 0 -or $r.t -gt $H) { Write-Output '{"ok":false,"error":"菜单项在可视区外，截图框不住；请先把易助窗口最大化或滚动左侧菜单后再试"}'; exit 0 }
 $bmp = New-Object System.Drawing.Bitmap $W, $H
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $hdc = $g.GetHdc()
@@ -222,11 +345,18 @@ $cx = [int]($x0 - 180)
 $cy = [int]($y0 - 100)
 if ($cx -lt 0) { $cx = 0 }
 if ($cy -lt 0) { $cy = 0 }
+# 目标可能在窗口可视区之外（深层菜单没滚动到位），这时把裁剪区夹回图内，避免负尺寸
+if ($cx -gt ($W - 40)) { $cx = [Math]::Max(0, $W - $cw) }
+if ($cy -gt ($H - 40)) { $cy = [Math]::Max(0, $H - $ch) }
 if (($cx + $cw) -gt $W) { $cw = $W - $cx }
 if (($cy + $ch) -gt $H) { $ch = $H - $cy }
+if ($cw -lt 1) { $cw = 1 }
+if ($ch -lt 1) { $ch = 1 }
 $zoom = 2.6
 $zw = [int]($cw * $zoom)
 $zh = [int]($ch * $zoom)
+if ($zw -lt 1) { $zw = 1 }
+if ($zh -lt 1) { $zh = 1 }
 $zb = New-Object System.Drawing.Bitmap $zw, $zh
 $zg = [System.Drawing.Graphics]::FromImage($zb)
 $zg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
@@ -282,9 +412,12 @@ module.exports = function createUi({ runPS, baseDir }) {
   const zoomFile = path.join(shotDir, 'tpa-locate-zoom.png');
 
   /** L1 增强：按程序代号在易助左侧菜单里定位（必要时自动展开），截图并把位置用红框标出来 */
-  async function locate(code) {
+  async function locate(code, name) {
     const key = String(code || '').trim().toUpperCase();
-    if (!/^[A-Z0-9]{4,12}$/.test(key)) return { ok: false, error: '程序代号不合法' };
+    const want = String(name || '').trim();
+    if (!/^[A-Z0-9]{4,12}$/.test(key) && !want) {
+      return { ok: false, error: '这条菜单没有程序代号，也拿不到单据名' };
+    }
     fs.mkdirSync(shotDir, { recursive: true });
     try {
       fs.unlinkSync(locateFile);
@@ -295,7 +428,7 @@ module.exports = function createUi({ runPS, baseDir }) {
     const script =
       '$env:NB_UI_LOCATE = ' + "'" + locateFile.replace(/'/g, "''") + "'\n" +
       '$env:NB_UI_ZOOM = ' + "'" + zoomFile.replace(/'/g, "''") + "'\n" +
-      LOCATE_PS.replace('__CODE__', key);
+      LOCATE_PS.replace('__CODE__', key).replace('__NAME__', want);
     const r = await runPS(script, 60000);
     const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
     let info = {};
@@ -339,7 +472,7 @@ module.exports = function createUi({ runPS, baseDir }) {
         return res.end(buf);
       }
       if (u.pathname.endsWith('/locate')) {
-        const out = await locate(u.searchParams.get('code') || '');
+        const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '');
         return sendJSON(res, 200, out);
       }
       if (u.pathname.endsWith('/shot.png')) {

@@ -21,7 +21,11 @@ const guideList = computed(() => {
   const list = Array.isArray(w) && w.length ? w : ['系统设置 → 数据库连接（先确认连的是哪个账套）']
   return list.map((text) => {
     const m = /[（(]([A-Z0-9]{4,12})[)）]/.exec(text)
-    return { text, code: m ? m[1] : '' }
+    const code = m ? m[1] : ''
+    // 名称：取「→ 单据名（代号）」里的单据名，定位时当兜底
+    const seg = text.split('→').pop() || text
+    const name = (seg.split(/[（(]/)[0] || '').replace(/[:：].*$/, '').trim()
+    return { text, code, name }
   })
 })
 const shooting = ref(false)
@@ -54,12 +58,12 @@ const markUrl = ref('')
 const markFull = ref('')
 const markMsg = ref('')
 
-async function markMenu(code: string) {
+async function markMenu(code: string, name = '') {
   locating.value = true
   markMsg.value = ''
   markCode.value = code
   try {
-    const r = await api.uiLocate(code)
+    const r = await api.uiLocate(code, name)
     if (r.ok && r.url) {
       markUrl.value = r.url || r.urlZoom || ''
       markFull.value = r.url || ''
@@ -301,7 +305,7 @@ function reset() {
           <ul class="whereList">
             <li v-for="(g, i) in guideList" :key="i">
               <span>{{ g.text }}</span>
-              <button v-if="g.code" class="btn ghost small" type="button" :disabled="locating" @click="markMenu(g.code)">
+              <button v-if="g.code || g.name" class="btn ghost small" type="button" :disabled="locating" @click="markMenu(g.code, g.name)">
                 在易助里标出来
               </button>
             </li>
