@@ -61,6 +61,113 @@ $bmp.Dispose()
 Write-Output ('{"ok":true,"title":"' + $targetTitle.Replace('"','\\"') + '","w":' + $w + ',"h":' + $h2 + '}')
 `;
 
+const FIELDS_PS = `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class NBFields {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder s, int c);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder s, int c);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+  public struct RECT { public int Left, Top, Right, Bottom; }
+  public static string Cls(IntPtr h) { var sb = new StringBuilder(256); GetClassNameW(h, sb, 256); return sb.ToString(); }
+  public static string Txt(IntPtr h) { var sb = new StringBuilder(512); GetWindowTextW(h, sb, 512); return sb.ToString(); }
+  public static IntPtr MainWin() {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => { if (Cls(h) == "DCMS_TPAMain") { found = h; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
+  public static IntPtr FindForm(IntPtr main) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(main, (h, l) => {
+      string c = Cls(h);
+      if (c.StartsWith("Tfrm", StringComparison.OrdinalIgnoreCase) && IsWindowVisible(h)) {
+        RECT r; GetWindowRect(h, out r);
+        if (r.Right - r.Left > 400 && r.Bottom - r.Top > 300) { found = h; return false; }
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+}
+"@
+$main = [NBFields]::MainWin()
+if ($main -eq [IntPtr]::Zero) { Write-Output '{"ok":false,"error":"没找到易助主窗口"}'; exit 0 }
+$want = ('Tfrm' + $env:NB_UI_FORM)
+$form = [IntPtr]::Zero
+[NBFields]::EnumChildWindows($main, {
+  param($h, $l)
+  if ([NBFields]::Cls($h) -ieq $want -and [NBFields]::IsWindowVisible($h)) { $script:form = $h; return $false }
+  return $true
+}, [IntPtr]::Zero) | Out-Null
+if ($form -eq [IntPtr]::Zero) { $form = [NBFields]::FindForm($main) }
+if ($form -ne [IntPtr]::Zero) {
+  # 把目标单据提到最前，否则截图里是别的单据、框会画到别人脸上
+  [void][NBFields]::SetForegroundWindow($main)
+  [void][NBFields]::BringWindowToTop($form)
+  [void][NBFields]::SendMessage($form, 0x0007, [IntPtr]::Zero, [IntPtr]::Zero)
+  Start-Sleep -Milliseconds 600
+}
+if ($form -eq [IntPtr]::Zero) { Write-Output '{"ok":false,"error":"没找到打开的单据窗口，请先点「打开这张单」"}'; exit 0 }
+
+$editable = @('TurDBEdit','TurDBButtonEdit','TurDBLookupButtonEdit','TurDBLookupComboDlg','TwwDBComboBox','TDcDBComboBox','TurCheckBox','TurDBMemo','TurDBRichEdit')
+$readonly = @('TurDBText')
+$boxes = New-Object System.Collections.ArrayList
+[NBFields]::EnumChildWindows($form, {
+  param($h, $l)
+  $cls = [NBFields]::Cls($h)
+  if (-not ($editable -contains $cls) -and -not ($readonly -contains $cls)) { return $true }
+  if (-not [NBFields]::IsWindowVisible($h)) { return $true }
+  $r = New-Object NBFields+RECT
+  [void][NBFields]::GetWindowRect($h, [ref]$r)
+  $w = $r.Right - $r.Left; $h2 = $r.Bottom - $r.Top
+  if ($w -lt 8 -or $h2 -lt 8) { return $true }
+  [void]$boxes.Add([pscustomobject]@{ x = $r.Left; y = $r.Top; w = $w; h = $h2; cls = $cls; kind = $(if ($readonly -contains $cls) { 'ro' } else { 'in' }) })
+  return $true
+}, [IntPtr]::Zero) | Out-Null
+
+$mr = New-Object NBFields+RECT
+[void][NBFields]::GetWindowRect($main, [ref]$mr)
+$W = $mr.Right - $mr.Left; $H = $mr.Bottom - $mr.Top
+$bmp = New-Object System.Drawing.Bitmap $W, $H
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$hdc = $g.GetHdc()
+[void][NBFields]::PrintWindow($main, $hdc, 2)
+$g.ReleaseHdc($hdc)
+$penIn = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(220, 60, 60)), 2
+$penRo = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(190, 150, 30)), 1
+$n = 0
+foreach ($b in $boxes) {
+  $x = $b.x - $mr.Left; $y = $b.y - $mr.Top
+  if ($x -lt -20 -or $y -lt -20 -or $x -gt $W -or $y -gt $H) { continue }
+  $pen = $penIn
+  if ($b.kind -eq 'ro') { $pen = $penRo }
+  $g.DrawRectangle($pen, [int]$x, [int]$y, [int]$b.w, [int]$b.h)
+  $n++
+}
+$penIn.Dispose(); $penRo.Dispose(); $g.Dispose()
+$bmp.Save($env:NB_UI_FIELDS, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+[pscustomobject]@{
+  ok = $true
+  form = [NBFields]::Txt($form)
+  count = $n
+  inputs = @($boxes | Where-Object { $_.kind -eq 'in' }).Count
+  readonly = @($boxes | Where-Object { $_.kind -eq 'ro' }).Count
+} | ConvertTo-Json -Compress
+`;
 const LOCATE_PS = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -417,7 +524,30 @@ module.exports = function createUi({ runPS, baseDir }) {
   }
 
   const locateFile = path.join(shotDir, 'tpa-locate.png');
+  const fieldsFile = path.join(shotDir, 'tpa-fields.png');
   const zoomFile = path.join(shotDir, 'tpa-locate-zoom.png');
+
+  /** 把当前打开的单据里所有输入框/只读字段用框标出来（字段级定位的第一层） */
+  async function fields(code) {
+    fs.mkdirSync(shotDir, { recursive: true });
+    try {
+      fs.unlinkSync(fieldsFile);
+    } catch (_) {}
+    const script =
+      '$env:NB_UI_FIELDS = ' + "'" + fieldsFile.replace(/'/g, "''") + "'\n" +
+      '$env:NB_UI_FORM = ' + "'" + String(code || '').toUpperCase().replace(/'/g, "''") + "'\n" +
+      FIELDS_PS;
+    const r = await runPS(script, 60000);
+    const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
+    let info = {};
+    try {
+      info = JSON.parse(line);
+    } catch (_) {
+      info = { ok: false, error: line || r.stderr || '标字段失败' };
+    }
+    if (!info.ok) return info;
+    return { ...info, url: '/api/ui/fields.png?t=' + Date.now() };
+  }
 
   /** L1 增强：按程序代号在易助左侧菜单里定位（必要时自动展开），截图并把位置用红框标出来 */
   async function locate(code, name, action) {
@@ -484,6 +614,19 @@ module.exports = function createUi({ runPS, baseDir }) {
         const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '', '');
         return sendJSON(res, 200, out);
       }
+      if (u.pathname.endsWith('/fields')) {
+        const out = await fields(u.searchParams.get('code') || '');
+        return sendJSON(res, 200, out);
+      }
+      if (u.pathname.endsWith('/fields.png')) {
+        if (!fs.existsSync(fieldsFile)) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          return res.end('还没有字段图');
+        }
+        const buf = fs.readFileSync(fieldsFile);
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        return res.end(buf);
+      }
       if (u.pathname.endsWith('/open')) {
         const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '', 'open');
         return sendJSON(res, 200, out);
@@ -513,5 +656,5 @@ module.exports = function createUi({ runPS, baseDir }) {
     }
   }
 
-  return { handle, capture, locate, shotFile, locateFile, zoomFile };
+  return { handle, capture, locate, fields, shotFile, locateFile, zoomFile, fieldsFile };
 };
