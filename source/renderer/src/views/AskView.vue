@@ -220,6 +220,10 @@ onMounted(() => {
   if (pre) void submit(pre)
 })
 
+function goPage(path?: string) {
+  if (path) router.push(path)
+}
+
 function reset() {
   res.value = null
   err.value = ''
@@ -300,6 +304,21 @@ function reset() {
           </div>
         </div>
 
+        <div v-if="res.kind === 'menu'" class="card">
+          <h4>在哪儿打开</h4>
+          <p class="strong">{{ res.menu?.full }}</p>
+          <ImageZoom v-if="res.url" class="shotbox" :src="res.url" alt="菜单位置（已圈出）" />
+          <p v-if="res.others?.length" class="sub">也可能是：{{ res.others.join('；') }}</p>
+        </div>
+
+        <div v-if="res.kind === 'guide'" class="card">
+          <h4>照着做</h4>
+          <p v-for="(s, i) in res.steps || []" :key="i" class="step">{{ i + 1 }}. {{ s }}</p>
+          <div class="shotbar">
+            <button class="btn ghost small" type="button" @click="goPage(res.path)">去这个页面</button>
+          </div>
+        </div>
+
         <div v-if="res.kind === 'field'" class="card">
           <h4>在这一步填</h4>
           <p class="strong">{{ res.field?.menu }}</p>
@@ -309,7 +328,7 @@ function reset() {
           <p v-if="res.note" class="sub">{{ res.note }}</p>
         </div>
 
-        <div v-if="res.kind !== 'kb' && res.kind !== 'field' && res.intent !== 'unknown'" class="card">
+        <div v-if="res.kind !== 'kb' && res.kind !== 'field' && res.kind !== 'menu' && res.kind !== 'guide' && res.intent !== 'unknown'" class="card">
           <h4>在哪儿看</h4>
           <ul class="whereList">
             <li v-for="(g, i) in guideList" :key="i">

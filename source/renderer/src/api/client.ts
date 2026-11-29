@@ -308,6 +308,12 @@ export interface AskResponse {
   kbEntries?: AskKbEntry[]
   /** kind='field' 时：字段在哪儿填（含已圈好的截图） */
   field?: { doc: string; code: string; label: string; menu: string }
+  /** kind='menu' 时：这张单在哪个菜单 */
+  menu?: { name: string; code: string; full: string }
+  others?: string[]
+  /** kind='guide' 时：照着做的步骤 + 去哪个页面 */
+  steps?: string[]
+  path?: string
   url?: string
   note?: string
   elapsedMs?: number

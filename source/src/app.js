@@ -2539,6 +2539,96 @@ async function askFieldWhere(q) {
   return null;
 }
 
+/** 「XX 在哪个菜单」：按菜单快照找，再标出来 */
+async function askMenuWhere(q) {
+  const M = /([\u4e00-\u9fa5A-Za-z0-9]{2,14})\s*(?:在哪个?菜单|在哪打开|在哪里打开|在哪个功能|在哪能找到|在哪儿打开)/.exec(q);
+  if (!M) return null;
+  const name = M[1].replace(/^(请问|那个|这个|一下)/, '').replace(/^的/, '').trim();
+  if (name.length < 2) return null;
+  const hits = menuSearch(name, 3);
+  if (!hits.length) return null;
+  const top = hits[0];
+  let url = '';
+  try {
+    const r = await UI.locate(top.code, top.name, '');
+    url = (r && r.ok && r.url) || '';
+  } catch (e) { /* 标不出来也照常回答 */ }
+  return {
+    kind: 'menu',
+    title: '在哪儿打开：' + top.name,
+    summary: '「' + top.name + '」在「' + (top.full || top.name) + '」' + (url ? '，已经帮你在菜单里圈出来了。' : '。'),
+    field: null,
+    menu: { name: top.name, code: top.code, full: top.full || top.name },
+    url: url,
+    note: '',
+    others: hits.slice(1).map(function (it) { return it.full || it.name; }),
+    checks: [],
+    next: [],
+    suggestions: []
+  };
+}
+
+/** 安装 / 连库 / 清洗 这类「该去哪、按什么顺序做」的引导 */
+const ASK_GUIDES = [
+  {
+    id: 'install-client',
+    test: /装客户|客户端怎么装|怎么装|装系统|安装易助/,
+    title: '客户机安装：直接拷服务器那份就行',
+    path: '/install',
+    steps: [
+      '服务器上先把易助装好、补丁打完、能正常用',
+      '把服务器上整个 TPA 目录拷到客户机（不用再装、不用再打补丁）',
+      '客户机没装库，所以要让它连服务器：把 connect.xml 里的服务器地址改过去',
+      '打开易助联机向导，填服务器地址 + 数据库账号密码，点「联机测试」',
+      '测试通过再进系统'
+    ],
+    where: ['02 安装 → 快速复制', '02 安装 → 装完做联机测试']
+  },
+  {
+    id: 'db-fail',
+    test: /连不上|连不了|连接失败|打不开数据库|数据库连不/,
+    title: '连不上库：先确认三件事',
+    path: '/settings',
+    steps: [
+      '服务器地址对不对（本机就是 127.0.0.1，别人机器要写服务器的 IP 或机器名）',
+      'SQL Server 服务有没有在跑（服务里看 MSSQLSERVER 是否「正在运行」）',
+      '账号密码对不对（一般 sa），以及这个账号有没有可能是只读',
+      '都对了还连不上，看一下防火墙有没有拦 1433'
+    ],
+    where: ['系统设置 → 数据库连接']
+  },
+  {
+    id: 'clean-fail',
+    test: /清洗|导入失败|导不进去|模板/,
+    title: '数据清洗：先选模板，再看校验',
+    path: '/clean',
+    steps: [
+      '先选目标模板（一张单据一套模板）',
+      '再选客户数据文件（xls/xlsx）',
+      '点「读取」，系统会按列名自动匹配',
+      '看下面「校验问题」，红色是必填为空，黄色是近似匹配要人确认',
+      '补完默认值，点「生成」导出可直接导入的 XLS'
+    ],
+    where: ['07 期初 → 数据清洗与导入']
+  }
+];
+
+function askGuide(q) {
+  const g = ASK_GUIDES.find(function (it) { return it.test.test(q); });
+  if (!g) return null;
+  return {
+    kind: 'guide',
+    title: g.title,
+    summary: '按这个顺序做，卡住了再问我。',
+    steps: g.steps,
+    where: g.where,
+    path: g.path,
+    checks: [],
+    next: [],
+    suggestions: []
+  };
+}
+
 async function handleAsk(req, res) {
   const t0 = Date.now();
   let body = {};
@@ -2561,6 +2651,24 @@ async function handleAsk(req, res) {
       return sendJSON(res, 200, fieldOut);
     }
   } catch (e) { /* 落回常规 */ }
+  try {
+    const menuOut = await askMenuWhere(q);
+    if (menuOut) {
+      menuOut.ok = true;
+      menuOut.intent = 'menu';
+      menuOut.question = q;
+      menuOut.elapsedMs = Date.now() - t0;
+      return sendJSON(res, 200, menuOut);
+    }
+  } catch (e) { /* 落回常规 */ }
+  const guideOut = askGuide(q);
+  if (guideOut) {
+    guideOut.ok = true;
+    guideOut.intent = 'guide';
+    guideOut.question = q;
+    guideOut.elapsedMs = Date.now() - t0;
+    return sendJSON(res, 200, guideOut);
+  }
   // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
   const kbHits = askKb(q, 1);
   const hitFirst = ASK_INTENTS.find(function (it) {
