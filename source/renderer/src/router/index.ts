@@ -6,7 +6,6 @@ import SettingsView from '../views/SettingsView.vue'
 import CleaningView from '../views/CleaningView.vue'
 import TrainingView from '../views/TrainingView.vue'
 import InstallView from '../views/InstallView.vue'
-import SurveyView from '../views/SurveyView.vue'
 import ModulePlaceholder from '../views/ModulePlaceholder.vue'
 
 /** 用 hash 路由：生产态由 app.js 兜底返回 index.html，hash 不参与后端路由判断，
@@ -24,12 +23,6 @@ const routes: RouteRecordRaw[] = [
     name: 'run',
     component: CrossFillPage,
     meta: { key: 'run', title: '带值', step: '03 编码' },
-  },
-  {
-    path: '/survey',
-    name: 'survey',
-    component: SurveyView,
-    meta: { key: 'survey', title: '实施调研', step: '04 调研' },
   },
   {
     path: '/cleaning',

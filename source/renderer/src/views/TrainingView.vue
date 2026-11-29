@@ -8,7 +8,7 @@ const QC_KEY = 'nb_training_qc'
 
 const mod: TrainModule = TRAIN_MODULES[0]
 const qcOn = ref(localStorage.getItem(QC_KEY) === '1')
-const selected = ref<string>('recv')
+const selected = ref<string>('sup')
 
 watch(qcOn, (v) => {
   localStorage.setItem(QC_KEY, v ? '1' : '0')
@@ -44,6 +44,10 @@ const chains = computed(() =>  mod.chains
 )
 
 const doc = computed(() => mod.docs[selected.value])
+const sideRef = ref<HTMLElement | null>(null)
+watch(selected, () => {
+  if (sideRef.value) sideRef.value.scrollTop = 0
+})
 const selectedName = computed(() => nodeMap.value[selected.value]?.name ?? '')
 
 function pick(key: string) {
@@ -97,7 +101,7 @@ function pick(key: string) {
         </div>
       </div>
 
-      <div class="panel side">
+      <div ref="sideRef" class="panel side">
         <div class="dname">{{ selectedName }}</div>
         <template v-if="doc">
           <div class="q">
@@ -120,10 +124,29 @@ function pick(key: string) {
             <h4>⑤ 交给谁 · Where</h4>
             <p>{{ doc.where }}</p>
           </div>
+          <div v-if="doc.menu" class="q">
+            <h4>⑥ 在哪儿点</h4>
+            <p class="menu">{{ doc.menu }}</p>
+          </div>
+          <div v-if="doc.actions && doc.actions.length" class="q">
+            <h4>⑦ 照着点</h4>
+            <ol class="acts">
+              <li v-for="(a, i) in doc.actions" :key="i">
+                <span class="an">{{ i + 1 }}</span>
+                <span class="at">{{ a.text }}</span>
+                <span v-if="a.field" class="af">{{ a.field }}</span>
+              </li>
+            </ol>
+          </div>
           <div class="q">
-            <h4>⑥ 怎么做对 · How</h4>
+            <h4>⑧ 怎么做对 · How</h4>
             <p v-for="(c2, i) in doc.how" :key="i">· {{ c2 }}</p>
           </div>
+          <div v-if="doc.traps && doc.traps.length" class="q">
+            <h4>⑨ 坑</h4>
+            <p v-for="(t, i) in doc.traps" :key="i" class="trap">· {{ t }}</p>
+          </div>
+          <p v-if="doc.output" class="out">产出：{{ doc.output }}</p>
         </template>
       </div>
     </div>
@@ -345,7 +368,8 @@ function pick(key: string) {
   flex-direction: column;
   align-items: stretch;
   gap: 9px;
-  justify-content: center;
+  justify-content: flex-start;
+  overflow-y: auto;
 }
 .dname {
   font-size: var(--fs-card);
@@ -375,6 +399,64 @@ function pick(key: string) {
 }
 .q p:last-child {
   margin-bottom: 0;
+}
+.q .menu {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: var(--paper-2);
+  border: 1px solid var(--line-soft);
+  font-weight: 600;
+  color: var(--ink);
+}
+.acts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.acts li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.an {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--seal-wash);
+  color: var(--seal);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.at {
+  flex: 1;
+}
+.af {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  border: 1px dashed var(--line);
+  border-radius: 3px;
+  padding: 0 5px;
+}
+.q p.trap {
+  color: var(--warn);
+}
+.out {
+  width: 100%;
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-soft);
+  font-size: 12px;
+  color: var(--ink-3);
 }
 .form.has {
   cursor: pointer;
