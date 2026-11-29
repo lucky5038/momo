@@ -50,6 +50,7 @@ async function shoot() {
 const locating = ref(false)
 const markCode = ref('')
 const markUrl = ref('')
+const markFull = ref('')
 const markMsg = ref('')
 
 async function markMenu(code: string) {
@@ -59,7 +60,8 @@ async function markMenu(code: string) {
   try {
     const r = await api.uiLocate(code)
     if (r.ok && r.url) {
-      markUrl.value = r.url
+      markUrl.value = r.urlZoom || r.url
+      markFull.value = r.url || ''
       markMsg.value = `已在「${r.name || code}」上圈出来`
     } else {
       markUrl.value = ''
@@ -310,7 +312,10 @@ function reset() {
             <span v-if="shotMsg" class="sub">{{ shotMsg }}</span>
           </div>
           <div v-if="markMsg" class="sub" style="margin-top: 6px">{{ markMsg }}（{{ markCode }}）</div>
-          <img v-if="markUrl" class="shot" :src="markUrl" alt="易助菜单位置" />
+          <img v-if="markUrl" class="shot" :src="markUrl" alt="易助菜单位置（放大）" />
+          <a v-if="markFull" class="sub" :href="markFull" target="_blank" rel="noreferrer" style="display: inline-block; margin-top: 4px">
+            看整屏截图
+          </a>
           <img v-if="shotUrl" class="shot" :src="shotUrl" alt="易助当前界面截图" />
         </div>
 

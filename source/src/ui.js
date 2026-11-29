@@ -18,6 +18,8 @@ public class NBWin {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   public struct RECT { public int Left, Top, Right, Bottom; }
@@ -75,6 +77,8 @@ public class NBLocate {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern uint RegisterWindowMessage(string s);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr res);
   [DllImport("oleacc.dll")] static extern int ObjectFromLresult(IntPtr lres, ref Guid iid, IntPtr w, [MarshalAs(UnmanagedType.Interface)] out object o);
@@ -147,12 +151,32 @@ if ($r.w -le 0) {
     $cls = ''; try { $cls = [string]$prev.className } catch { }
     if ($cls.Contains('folder')) { [void]$folders.Add($prev); $node = $prev } else { break }
   }
-  for ($i = $folders.Count - 1; $i -ge 0; $i--) { $folders[$i].click(); Start-Sleep -Milliseconds 650 }
+  # 先试程序化 click（jQuery 绑定一般认）；不行再用真实鼠标点一下
+  for ($i = $folders.Count - 1; $i -ge 0; $i--) {
+    try { $folders[$i].click() } catch { }
+    Start-Sleep -Milliseconds 500
+  }
+  $doc = [NBLocate]::GetDoc($menu)
+  $t = Find-Leaf $doc $code
+  if ($null -ne $t -and (Get-RectOf $t).w -le 0) {
+    for ($i = $folders.Count - 1; $i -ge 0; $i--) {
+      $fr = Get-RectOf $folders[$i]
+      if ($fr.w -le 0) { continue }
+      $mx = $w2.Left + $fr.l + ($fr.w / 2)
+      $my = $w2.Top + $fr.t + ($fr.h / 2)
+      [NBLocate]::SetCursorPos([int]$mx, [int]$my) | Out-Null
+      Start-Sleep -Milliseconds 120
+      [NBLocate]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+      [NBLocate]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+      Start-Sleep -Milliseconds 600
+    }
+  }
   $doc = [NBLocate]::GetDoc($menu)
   $leaf = Find-Leaf $doc $code
   if ($null -eq $leaf) { Write-Output '{"ok":false,"error":"展开后仍没找到菜单项"}'; exit 0 }
   $r = Get-RectOf $leaf
 }
+if ($r.w -le 0) { Write-Output '{"ok":false,"error":"菜单项没展开，定位失败（请先在易助左侧菜单点开它所在的分组）"}'; exit 0 }
 $W = $w1.Right - $w1.Left; $H = $w1.Bottom - $w1.Top
 $bmp = New-Object System.Drawing.Bitmap $W, $H
 $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -165,6 +189,27 @@ $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(200, 40, 
 $g.DrawRectangle($pen, [int]($x0 - 2), [int]($y0 - 2), [int]($r.w + 4), [int]($r.h + 4))
 $pen.Dispose(); $g.Dispose()
 $bmp.Save($env:NB_UI_LOCATE, [System.Drawing.Imaging.ImageFormat]::Png)
+
+# 再裁一块"红框周围 + 放大"的图，前端默认显示这张，字才看得清
+$cw = [Math]::Max(420, [int]($r.w + 360))
+$ch = [Math]::Max(240, [int]($r.h + 200))
+$cx = [int]($x0 - 180)
+$cy = [int]($y0 - 100)
+if ($cx -lt 0) { $cx = 0 }
+if ($cy -lt 0) { $cy = 0 }
+if (($cx + $cw) -gt $W) { $cw = $W - $cx }
+if (($cy + $ch) -gt $H) { $ch = $H - $cy }
+$zoom = 2.6
+$zw = [int]($cw * $zoom)
+$zh = [int]($ch * $zoom)
+$zb = New-Object System.Drawing.Bitmap $zw, $zh
+$zg = [System.Drawing.Graphics]::FromImage($zb)
+$zg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$zg.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+$zg.DrawImage($bmp, (New-Object System.Drawing.Rectangle 0, 0, $zw, $zh), (New-Object System.Drawing.Rectangle $cx, $cy, $cw, $ch), [System.Drawing.GraphicsUnit]::Pixel)
+$zg.Dispose()
+$zb.Save($env:NB_UI_ZOOM, [System.Drawing.Imaging.ImageFormat]::Png)
+$zb.Dispose()
 $bmp.Dispose()
 $name = [string]$leaf.innerText
 [pscustomobject]@{
@@ -209,6 +254,7 @@ module.exports = function createUi({ runPS, baseDir }) {
   }
 
   const locateFile = path.join(shotDir, 'tpa-locate.png');
+  const zoomFile = path.join(shotDir, 'tpa-locate-zoom.png');
 
   /** L1 增强：按程序代号在易助左侧菜单里定位（必要时自动展开），截图并把位置用红框标出来 */
   async function locate(code) {
@@ -218,8 +264,12 @@ module.exports = function createUi({ runPS, baseDir }) {
     try {
       fs.unlinkSync(locateFile);
     } catch (_) {}
+    try {
+      fs.unlinkSync(zoomFile);
+    } catch (_) {}
     const script =
       '$env:NB_UI_LOCATE = ' + "'" + locateFile.replace(/'/g, "''") + "'\n" +
+      '$env:NB_UI_ZOOM = ' + "'" + zoomFile.replace(/'/g, "''") + "'\n" +
       LOCATE_PS.replace('__CODE__', key);
     const r = await runPS(script, 60000);
     const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
@@ -236,13 +286,24 @@ module.exports = function createUi({ runPS, baseDir }) {
       name: info.name || '',
       rect: info.rect || [],
       url: '/api/ui/locate.png?t=' + Date.now(),
+      urlZoom: '/api/ui/locate-zoom.png?t=' + Date.now(),
       file: locateFile,
+      zoomFile,
     };
   }
 
   async function handle(req, res, u, helpers) {
     const { sendJSON } = helpers;
     try {
+      if (u.pathname.endsWith('/locate-zoom.png')) {
+        if (!fs.existsSync(zoomFile)) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          return res.end('还没有放大图');
+        }
+        const zbuf = fs.readFileSync(zoomFile);
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        return res.end(zbuf);
+      }
       if (u.pathname.endsWith('/locate.png')) {
         if (!fs.existsSync(locateFile)) {
           res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -272,5 +333,5 @@ module.exports = function createUi({ runPS, baseDir }) {
     }
   }
 
-  return { handle, capture, locate, shotFile, locateFile };
+  return { handle, capture, locate, shotFile, locateFile, zoomFile };
 };

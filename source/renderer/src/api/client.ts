@@ -200,7 +200,7 @@ export const api = {
   uiCapture: () =>
     post<{ ok: boolean; title?: string; w?: number; h?: number; url?: string; error?: string }>('/api/ui/capture', {}),
   uiLocate: (code: string) =>
-    request<{ ok: boolean; code?: string; name?: string; rect?: number[]; url?: string; error?: string }>(
+    request<{ ok: boolean; code?: string; name?: string; rect?: number[]; url?: string; urlZoom?: string; error?: string }>(
       '/api/ui/locate?code=' + encodeURIComponent(code),
     ),
 

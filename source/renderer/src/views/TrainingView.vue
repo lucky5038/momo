@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { TRAIN_MODULES, type TrainModule, type TrainNode, type TrainForm } from '../config/training'
 import { api } from '../api/client'
 import { toast } from '../lib/toast'
+import { errorMessage } from '../lib/error'
 
 const QC_KEY = 'nb_training_qc'
 
@@ -44,8 +45,47 @@ const chains = computed(() =>  mod.chains
 )
 
 const doc = computed(() => mod.docs[selected.value])
+
+/** 甲：把当前单据的菜单项在易助里标出来（代号来自菜单快照，可从 doc.menu 里的（PURCC03）解析） */
+const marking = ref(false)
+const markUrl = ref('')
+const markFull = ref('')
+const markMsg = ref('')
+
+function codeOf(text: string): string {
+  const m = /[（(]([A-Z0-9]{4,12})[)）]/.exec(text || '')
+  return m ? m[1] : ''
+}
+
+async function markDoc() {
+  const code = codeOf(doc.value?.menu || '')
+  if (!code) {
+    markMsg.value = '这个单据没有程序代号，标不了'
+    return
+  }
+  marking.value = true
+  markMsg.value = ''
+  try {
+    const r = await api.uiLocate(code)
+    if (r.ok && r.url) {
+      markUrl.value = r.urlZoom || r.url
+      markFull.value = r.url || ''
+      markMsg.value = `已圈出「${r.name || code}」`
+    } else {
+      markUrl.value = ''
+      markMsg.value = r.error || '没标出来，先把易助主界面打开'
+    }
+  } catch (e) {
+    markMsg.value = errorMessage(e)
+  } finally {
+    marking.value = false
+  }
+}
 const sideRef = ref<HTMLElement | null>(null)
 watch(selected, () => {
+  markUrl.value = ''
+  markFull.value = ''
+  markMsg.value = ''
   if (sideRef.value) sideRef.value.scrollTop = 0
 })
 const selectedName = computed(() => nodeMap.value[selected.value]?.name ?? '')
@@ -127,6 +167,14 @@ function pick(key: string) {
           <div v-if="doc.menu" class="q">
             <h4>⑥ 在哪儿点</h4>
             <p class="menu">{{ doc.menu }}</p>
+            <div class="markbar">
+              <button class="btn ghost small" type="button" :disabled="marking" @click="markDoc">
+                {{ marking ? '定位中…' : '在易助里标出来' }}
+              </button>
+              <span v-if="markMsg" class="sub">{{ markMsg }}</span>
+            </div>
+            <img v-if="markUrl" class="markshot" :src="markUrl" alt="该菜单在易助里的位置" />
+            <a v-if="markFull" class="sub linkish" :href="markFull" target="_blank" rel="noreferrer">看整屏截图</a>
           </div>
           <div v-if="doc.actions && doc.actions.length" class="q">
             <h4>⑦ 照着点</h4>
@@ -399,6 +447,23 @@ function pick(key: string) {
 }
 .q p:last-child {
   margin-bottom: 0;
+}
+.markbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+.markshot {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.linkish {
+  display: inline-block;
+  margin-top: 4px;
 }
 .q .menu {
   display: inline-block;
