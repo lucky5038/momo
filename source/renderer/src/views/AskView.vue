@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { api, type AskKbEntry, type AskResponse } from '../api/client'
 import type { Meta, ColInfo } from '../api/crossfill'
 import { errorMessage } from '../lib/error'
+import ImageZoom from '../components/ImageZoom.vue'
 
 const q = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
@@ -312,11 +313,11 @@ function reset() {
             <span v-if="shotMsg" class="sub">{{ shotMsg }}</span>
           </div>
           <div v-if="markMsg" class="sub" style="margin-top: 6px">{{ markMsg }}（{{ markCode }}）</div>
-          <img v-if="markUrl" class="shot" :src="markUrl" alt="易助菜单位置（放大）" />
+          <ImageZoom v-if="markUrl" class="shotbox" :src="markUrl" alt="易助菜单位置（放大）" />
           <a v-if="markFull" class="sub" :href="markFull" target="_blank" rel="noreferrer" style="display: inline-block; margin-top: 4px">
             看整屏截图
           </a>
-          <img v-if="shotUrl" class="shot" :src="shotUrl" alt="易助当前界面截图" />
+          <ImageZoom v-if="shotUrl" class="shotbox" :src="shotUrl" alt="易助当前界面截图" />
         </div>
 
         <div v-if="res.kind !== 'kb' && res.kbEntries?.length" class="card">

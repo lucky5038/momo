@@ -4,6 +4,7 @@ import { TRAIN_MODULES, type TrainModule, type TrainNode, type TrainForm } from 
 import { api } from '../api/client'
 import { toast } from '../lib/toast'
 import { errorMessage } from '../lib/error'
+import ImageZoom from '../components/ImageZoom.vue'
 
 const QC_KEY = 'nb_training_qc'
 
@@ -173,7 +174,7 @@ function pick(key: string) {
               </button>
               <span v-if="markMsg" class="sub">{{ markMsg }}</span>
             </div>
-            <img v-if="markUrl" class="markshot" :src="markUrl" alt="该菜单在易助里的位置" />
+            <ImageZoom v-if="markUrl" class="markshot" :src="markUrl" alt="该菜单在易助里的位置" />
             <a v-if="markFull" class="sub linkish" :href="markFull" target="_blank" rel="noreferrer">看整屏截图</a>
           </div>
           <div v-if="doc.actions && doc.actions.length" class="q">

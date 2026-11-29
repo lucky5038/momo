@@ -138,45 +138,70 @@ function Get-RectOf($el) {
 }
 $r = Get-RectOf $leaf
 if ($r.w -le 0) {
-  $folders = New-Object System.Collections.ArrayList
-  $node = $leaf
-  for ($k = 0; $k -lt 6; $k++) {
-    $li = $node.parentNode; $ul = $li.parentNode; $prev = $ul.previousSibling; $g = 0
-    while ($null -ne $prev -and $g -lt 10) {
-      $tag = ''; try { $tag = [string]$prev.tagName } catch { }
-      if ($tag.ToUpper() -eq 'LI') { break }
-      $prev = $prev.previousSibling; $g++
+  # 不点菜单（点会触发 click0 → 宿主打开单据、可能弹窗）；按 MenuTree.js 的规则直接改属性：
+  # 子菜单是 <UL show="true" style="display:block">，上一层 <LI> 加 open 类
+  for ($round = 0; $round -lt 4; $round++) {
+    $doc = [NBLocate]::GetDoc($menu)
+    $leaf = Find-Leaf $doc $code
+    if ($null -eq $leaf) { break }
+    $r = Get-RectOf $leaf
+    if ($r.w -gt 0 -and $r.t -gt 4 -and $r.t -lt 900) { break }
+
+    $li = $leaf.parentNode
+    for ($k = 0; $k -lt 8; $k++) {
+      if ($null -eq $li) { break }
+      $ul = $li.parentNode
+      if ($null -eq $ul) { break }
+      $uc = ''; try { $uc = [string]$ul.className } catch { }
+      if ($uc.Contains('scroll')) { break }
+      try { $ul.setAttribute('show', 'true') } catch { }
+      try { $ul.style.display = 'block' } catch { }
+      $prev = $ul.previousSibling; $g = 0
+      while ($null -ne $prev -and $g -lt 12) {
+        $tag = ''; try { $tag = [string]$prev.tagName } catch { }
+        if ($tag.ToUpper() -eq 'LI') { break }
+        $prev = $prev.previousSibling; $g++
+      }
+      if ($null -eq $prev) { break }
+      $pc = ''; try { $pc = [string]$prev.className } catch { }
+      if (-not $pc.Contains('open')) { try { $prev.className = ($pc + ' open').Trim() } catch { } }
+      $li = $prev
     }
-    if ($null -eq $prev) { break }
-    $cls = ''; try { $cls = [string]$prev.className } catch { }
-    if ($cls.Contains('folder')) { [void]$folders.Add($prev); $node = $prev } else { break }
-  }
-  # 先试程序化 click（jQuery 绑定一般认）；不行再用真实鼠标点一下
-  for ($i = $folders.Count - 1; $i -ge 0; $i--) {
-    try { $folders[$i].click() } catch { }
-    Start-Sleep -Milliseconds 500
-  }
-  $doc = [NBLocate]::GetDoc($menu)
-  $t = Find-Leaf $doc $code
-  if ($null -ne $t -and (Get-RectOf $t).w -le 0) {
-    for ($i = $folders.Count - 1; $i -ge 0; $i--) {
-      $fr = Get-RectOf $folders[$i]
-      if ($fr.w -le 0) { continue }
-      $mx = $w2.Left + $fr.l + ($fr.w / 2)
-      $my = $w2.Top + $fr.t + ($fr.h / 2)
-      [NBLocate]::SetCursorPos([int]$mx, [int]$my) | Out-Null
-      Start-Sleep -Milliseconds 120
-      [NBLocate]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
-      [NBLocate]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-      Start-Sleep -Milliseconds 600
+    Start-Sleep -Milliseconds 250
+
+    # 3/4 级菜单常在可视区外，按 rect 差值滚动后再取一次
+    $doc = [NBLocate]::GetDoc($menu)
+    $leaf = Find-Leaf $doc $code
+    if ($null -eq $leaf) { break }
+    $r = Get-RectOf $leaf
+    $vh = 900; try { $vh = [int]$doc.documentElement.clientHeight } catch { }
+    if ($vh -le 0) { $vh = 900 }
+    if ($r.w -gt 0 -and $r.t -lt ($vh - 60) -and $r.t -gt 4) { break }
+    $delta = [int]$r.t - [int]($vh / 2)
+    $moved = $false
+    $n = $leaf
+    for ($m = 0; $m -lt 10; $m++) {
+      $n = $n.parentNode
+      if ($null -eq $n) { break }
+      $sh = 0; $ch = 0
+      try { $sh = [int]$n.scrollHeight; $ch = [int]$n.clientHeight } catch { }
+      if ($sh -gt $ch -and $ch -gt 100) {
+        $before = 0; try { $before = [int]$n.scrollTop } catch { }
+        try { $n.scrollTop = $before + $delta } catch { }
+        try { if ([int]$n.scrollTop -ne $before) { $moved = $true } } catch { }
+        break
+      }
     }
+    if (-not $moved) { try { $doc.parentWindow.scrollBy(0, $delta); $moved = $true } catch { } }
+    if (-not $moved) { break }
+    Start-Sleep -Milliseconds 350
   }
   $doc = [NBLocate]::GetDoc($menu)
   $leaf = Find-Leaf $doc $code
   if ($null -eq $leaf) { Write-Output '{"ok":false,"error":"展开后仍没找到菜单项"}'; exit 0 }
   $r = Get-RectOf $leaf
 }
-if ($r.w -le 0) { Write-Output '{"ok":false,"error":"菜单项没展开，定位失败（请先在易助左侧菜单点开它所在的分组）"}'; exit 0 }
+if ($r.w -le 0) { Write-Output '{"ok":false,"error":"这个菜单在更深的层级，程序没能自动展开；请先在易助左侧菜单手动点开它所在的分组，再点一次「在易助里标出来」"}'; exit 0 }
 $W = $w1.Right - $w1.Left; $H = $w1.Bottom - $w1.Top
 $bmp = New-Object System.Drawing.Bitmap $W, $H
 $g = [System.Drawing.Graphics]::FromImage($bmp)
