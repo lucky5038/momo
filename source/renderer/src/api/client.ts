@@ -306,5 +306,9 @@ export interface AskResponse {
   where?: string[]
   /** 实时诊断结果里附带的题库条目（有出处，作补充） */
   kbEntries?: AskKbEntry[]
+  /** kind='field' 时：字段在哪儿填（含已圈好的截图） */
+  field?: { doc: string; code: string; label: string; menu: string }
+  url?: string
+  note?: string
   elapsedMs?: number
 }

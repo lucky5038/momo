@@ -300,7 +300,16 @@ function reset() {
           </div>
         </div>
 
-        <div v-if="res.kind !== 'kb' && res.intent !== 'unknown'" class="card">
+        <div v-if="res.kind === 'field'" class="card">
+          <h4>在这一步填</h4>
+          <p class="strong">{{ res.field?.menu }}</p>
+          <div v-if="res.url" class="shotbar">
+            <ImageZoom class="shotbox" :src="res.url" alt="字段位置（已圈出）" />
+          </div>
+          <p v-if="res.note" class="sub">{{ res.note }}</p>
+        </div>
+
+        <div v-if="res.kind !== 'kb' && res.kind !== 'field' && res.intent !== 'unknown'" class="card">
           <h4>在哪儿看</h4>
           <ul class="whereList">
             <li v-for="(g, i) in guideList" :key="i">

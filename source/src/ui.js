@@ -950,5 +950,5 @@ module.exports = function createUi({ runPS, baseDir }) {
     return { ok: true, label: want, matched, count: dinfo.count, url: '/api/ui/field.png?t=' + Date.now() };
   }
 
-  return { handle, capture, locate, fields, fieldMark, shotFile, locateFile, zoomFile, fieldsFile, fieldFile };
+  return { handle, capture, locate, fields, fieldMark, dfmFields, shotFile, locateFile, zoomFile, fieldsFile, fieldFile };
 };

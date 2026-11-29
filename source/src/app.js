@@ -2470,6 +2470,75 @@ async function askPendingApprovals(p) {
     next: bad.length ? ['按上面列出的单号先去审核', '审核完再回到对应单据继续下一步'] : ['暂时没有需要处理的单子']
   };
 }
+/**
+ * 「XX 在哪填」这类问题：找单据 → 找字段 → 打开单据 → 圈出来。
+ * 找不到就返回 null，交给后面的「不会查」分支。
+ */
+function askFieldWherePickDocs(q) {
+  const items = loadMenu();
+  const docs = items.filter(function (it) {
+    return it.code && String(it.name || '').length >= 2;
+  });
+  const sorted = docs.slice().sort(function (a, b) {
+    return String(b.name).length - String(a.name).length;
+  });
+  return sorted.filter(function (d) { return q.indexOf(String(d.name)) >= 0; }).slice(0, 2);
+}
+
+async function askFieldWhere(q) {
+  const FILL_RE = /(在\s*哪|在哪里|在哪儿|怎么填|怎么录|怎么输入|在哪维护|在哪里维护)/;
+  const idx = q.search(FILL_RE);
+  if (idx <= 0) return null;
+  const head = q.slice(0, idx).replace(/[，,。？?\s]+$/, '');
+  const docs = askFieldWherePickDocs(q);
+  if (!docs.length) return null;
+  let label = head;
+  for (const d of docs) {
+    if (label.indexOf(String(d.name)) >= 0) {
+      label = label.replace(String(d.name), '');
+      break;
+    }
+  }
+  label = label.replace(/^(请问|那个|这个|一下)/, '').replace(/^的/, '').replace(/的$/, '').trim();
+  if (label.length < 2) return null;
+  for (const d of docs) {
+    let fields = [];
+    try {
+      fields = UI.dfmFields(d.code) || [];
+    } catch (e) {
+      fields = [];
+    }
+    if (!fields.length) continue;
+    const hit =
+      fields.find(function (f) { return f.label === label; }) ||
+      fields.find(function (f) { return f.label.indexOf(label) >= 0; }) ||
+      fields.find(function (f) { return label.indexOf(f.label) >= 0 && f.label.length >= 2; });
+    if (!hit) continue;
+    try {
+      await UI.locate(d.code, d.name, 'open');
+      await new Promise(function (r) { setTimeout(r, 1200); });
+    } catch (e) { /* 打不开就试着直接圈 */ }
+    const marked = await UI.fieldMark(d.code, hit.label);
+    return {
+      kind: 'field',
+      title: '在哪儿填：' + hit.label,
+      summary: '「' + hit.label + '」在「' + d.name + '」这张单里，已经帮你打开并圈出来了。',
+      field: {
+        doc: d.name,
+        code: d.code,
+        label: hit.label,
+        menu: menuPath(d.code) || d.name
+      },
+      url: marked && marked.ok ? marked.url : '',
+      note: marked && marked.ok ? '' : (marked && marked.error) || '',
+      checks: [],
+      next: [],
+      suggestions: []
+    };
+  }
+  return null;
+}
+
 async function handleAsk(req, res) {
   const t0 = Date.now();
   let body = {};
@@ -2481,6 +2550,17 @@ async function handleAsk(req, res) {
   }
   const q = String(body.q || '').trim();
   if (!q) return sendJSON(res, 400, { error: '问一句吧，比如「采购底稿抛转不了」' });
+  // 「XX 在哪填」：先答这个，再谈诊断/题库
+  try {
+    const fieldOut = await askFieldWhere(q);
+    if (fieldOut) {
+      fieldOut.ok = true;
+      fieldOut.intent = 'field';
+      fieldOut.question = q;
+      fieldOut.elapsedMs = Date.now() - t0;
+      return sendJSON(res, 200, fieldOut);
+    }
+  } catch (e) { /* 落回常规 */ }
   // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
   const kbHits = askKb(q, 1);
   const hitFirst = ASK_INTENTS.find(function (it) {
@@ -2505,6 +2585,17 @@ async function handleAsk(req, res) {
     return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });
   });
   if (!hit) {
+    // 「单号在哪填」这类：直接告诉他并圈出来
+    try {
+      const fieldOut = await askFieldWhere(q);
+      if (fieldOut) {
+        fieldOut.ok = true;
+        fieldOut.intent = 'field';
+        fieldOut.question = q;
+        fieldOut.elapsedMs = Date.now() - t0;
+        return sendJSON(res, 200, fieldOut);
+      }
+    } catch (e) { /* 落回不会查 */ }
     return sendJSON(res, 200, {
       ok: true,
       intent: 'unknown',
