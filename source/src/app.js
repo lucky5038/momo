@@ -2155,17 +2155,26 @@ function collectKbFiles(dir, kind, out) {
 }
 
 function loadKb() {
-  // 5 秒内复用缓存；超时重扫，这样往 kb/ 里丢文件不用重启
-  if (kbCache && Date.now() - kbCache.at < 5000) return kbCache;
+  // 文件没变就复用（售后问题单有 2 万多条，7MB，不能每次查询都重读）
   const files = [];
   KB_DIRS.forEach(function (dir) {
     const exam = path.join(dir, 'exam');
     collectKbFiles(exam, 'exam', files);
-    ['rules.json', 'reference.json', 'faq.json'].forEach(function (n) {
+    ['rules.json', 'reference.json', 'faq.json', 'service.json'].forEach(function (n) {
       const f = path.join(dir, n);
       if (fs.existsSync(f)) files.push({ kind: n.replace('.json', ''), file: f });
     });
   });
+  let stamp = '';
+  files.forEach(function (it) {
+    try {
+      const st = fs.statSync(it.file);
+      stamp += it.file + ':' + st.size + ':' + st.mtimeMs + ';';
+    } catch (e) {
+      stamp += it.file + ':0;';
+    }
+  });
+  if (kbCache && kbCache.stamp === stamp) return kbCache;
   // 同义词：每组第一个是标准写法，别名在算相似度前先替换成标准写法
   kbSyn = [];
   KB_DIRS.forEach(function (dir) {
@@ -2189,21 +2198,23 @@ function loadKb() {
     if (!data) return;
     const list = Array.isArray(data) ? data : data.entries || [];
     list.forEach(function (e, i) {
-      if (!e || !e.question) return;
+      const q = e && (e.question || e.q);
+      if (!q) return;
+      const ans = e.answer || e.a;
       docs.push({
         id: e.id || it.kind + '-' + i,
         kind: it.kind,
-        source: e.source || it.kind,
-        question: String(e.question),
+        source: e.source || e.src || it.kind,
+        question: String(q),
         questionRaw: e.questionRaw ? String(e.questionRaw) : '',
         questionPositive: e.questionPositive ? String(e.questionPositive) : '',
-        answer: Array.isArray(e.answer) ? e.answer : e.answer ? [String(e.answer)] : [],
+        answer: Array.isArray(ans) ? ans : ans ? [String(ans)] : [],
         negative: !!e.negative,
         note: e.note || (it.kind === 'reference' ? '参考' : '')
       });
     });
   });
-  kbCache = { at: Date.now(), files: files.length, docs: docs };
+  kbCache = { at: Date.now(), stamp: stamp, files: files.length, docs: docs, idx: null };
   return kbCache;
 }
 
@@ -2220,38 +2231,59 @@ function kbBigrams(text) {
   return out;
 }
 
-function kbScore(a, b) {
-  const A = new Set(kbBigrams(a));
-  const B = new Set(kbBigrams(b));
-  if (!A.size || !B.size) return 0;
-  let hit = 0;
-  A.forEach(function (g) {
-    if (B.has(g)) hit += 1;
-  });
-  // 问句里的关键词有多大比例出现在资料里（coverage）+ 双向重叠（dice）
-  // 覆盖不足 60% 或命中的词组少于 3 个，一律当没查到，宁可不答也别乱答
-  const coverage = hit / A.size;
-  const dice = (2 * hit) / (A.size + B.size);
-  if (coverage < 0.5 || hit < 3) return 0;
-  return 0.65 * coverage + 0.35 * dice;
+// 词条预先切好 bigram，并建一张「词组 → 条目下标」倒排表，
+// 这样 2 万多条售后问题也只扫命中的那几百条
+function kbPrep(d) {
+  if (d.bg) return d;
+  const set = new Set(kbBigrams(d.question));
+  if (d.questionRaw) kbBigrams(d.questionRaw).forEach(function (g) { set.add(g); });
+  if (d.questionPositive) kbBigrams(d.questionPositive).forEach(function (g) { set.add(g); });
+  d.bg = Array.from(set);
+  return d;
+}
+
+function kbBuildIndex(docs) {
+  const idx = new Map();
+  for (let i = 0; i < docs.length; i++) {
+    const bg = kbPrep(docs[i]).bg;
+    for (let j = 0; j < bg.length; j++) {
+      const arr = idx.get(bg[j]);
+      if (arr) arr.push(i);
+      else idx.set(bg[j], [i]);
+    }
+  }
+  return idx;
 }
 
 function askKb(q, limit) {
   const kb = loadKb();
   if (!kb.docs.length) return [];
-  const scored = kb.docs
-    .map(function (d) {
-      const s1 = kbScore(q, d.question);
-      const s2 = d.questionRaw ? kbScore(q, d.questionRaw) : 0;
-      const s3 = d.questionPositive ? kbScore(q, d.questionPositive) : 0;
-      return { doc: d, score: Math.max(s1, s2, s3) };
-    })
-    .filter(function (x) {
-      return x.score >= 0.42;
-    })
-    .sort(function (a, b) {
-      return b.score - a.score;
-    });
+  if (!kb.idx) kb.idx = kbBuildIndex(kb.docs);
+  const qSet = new Set(kbBigrams(q));
+  if (!qSet.size) return [];
+  // 先按倒排表圈出候选（太常见的词组不参与召回，否则等于全表扫）
+  const cand = new Set();
+  qSet.forEach(function (g) {
+    const arr = kb.idx.get(g);
+    if (!arr || arr.length > 3000) return;
+    for (let i = 0; i < arr.length; i++) cand.add(arr[i]);
+  });
+  if (!cand.size) return [];
+  const scored = [];
+  cand.forEach(function (id) {
+    const d = kb.docs[id];
+    let hit = 0;
+    for (let i = 0; i < d.bg.length; i++) if (qSet.has(d.bg[i])) hit += 1;
+    if (hit < 3) return;
+    const coverage = hit / qSet.size;
+    const dice = (2 * hit) / (qSet.size + d.bg.length);
+    if (coverage < 0.5) return;
+    const score = 0.65 * coverage + 0.35 * dice;
+    if (score >= 0.42) scored.push({ doc: d, score: score });
+  });
+  scored.sort(function (a, b) {
+    return b.score - a.score;
+  });
   // 只保留和最匹配那条差距不大的（避免拉一堆不相关的进来）
   const best = scored.length ? scored[0].score : 0;
   const out = [];

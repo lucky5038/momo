@@ -32,3 +32,5 @@ pilot/
 logs/
 source/cleaning/
 tools/*.csv
+# 售后问题单原始导出（数据源，不进库）
+售后问题单*.xls
