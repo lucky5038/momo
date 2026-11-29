@@ -23,6 +23,8 @@ export interface TrainDoc {
   when: string
   where: string
   how: string[]
+  /** 这一步具体要走的单据顺序（有的环节只有一句结论，就不写） */
+  steps?: string[]
 }
 
 export interface TrainForm {
