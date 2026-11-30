@@ -3201,6 +3201,196 @@ function logUnanswered(q, extra) {
   } catch (e) { /* 记录失败不影响回答 */ }
 }
 
+
+// ── 单号级只读查验：审核状态 / 明细行数（供根因卡 check 用）─────────────
+const DOCSTATE_TABLES = {
+  PURCC02: { name: '请购单', head: 'DCSHCA', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC03: { name: '采购底稿', head: 'DCSHCA', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC04: { name: '采购单', head: 'DCSHCA', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC05: { name: '核价单', head: 'DCSHCA', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC07: { name: '采购变更单', head: 'DCSHCA', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURJC06: { name: '进货单', head: 'DCSHDA', no: 'HDA001', aud: 'HDA904', det: 'DCSHDB', detNo: 'HDB001' }
+};
+
+async function handleDocState(req, res) {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  const doc = String(u.searchParams.get('doc') || '').toUpperCase();
+  const no = String(u.searchParams.get('no') || '').trim();
+  const m = DOCSTATE_TABLES[doc];
+  if (!m) return sendJSON(res, 400, { ok: false, error: '暂不支持这种单据：' + (doc || '(空)') });
+  if (!no) return sendJSON(res, 400, { ok: false, error: '缺少单号' });
+  try {
+    const p = await getPool();
+    const head = await p.request().input('no', sql.NVarChar, no)
+      .query('SELECT TOP 1 ' + m.no + " AS no, ISNULL(CONVERT(varchar(19)," + m.aud + ",120),'') AS audAt FROM " + m.head + ' WHERE ' + m.no + ' = @no');
+    if (!head.recordset.length) return sendJSON(res, 404, { ok: false, error: '库里没有这张单：' + no });
+    const row = head.recordset[0];
+    const det = await p.request().input('no', sql.NVarChar, no)
+      .query('SELECT COUNT(*) AS n FROM ' + m.det + ' WHERE ' + m.detNo + ' = @no');
+    sendJSON(res, 200, {
+      ok: true, doc, docName: m.name, no: row.no,
+      audited: !!row.audAt, audAt: row.audAt || '', lines: det.recordset[0].n
+    });
+  } catch (e) {
+    sendJSON(res, 500, { ok: false, error: e.message });
+  }
+}
+
+// 按根因 id 直接取卡片（前端「也可能是」chip 点一下换根因用）
+async function handleRootById(req, res) {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  const id = String(u.searchParams.get('id') || '').trim();
+  const roots = loadRoots();
+  const r = (roots || []).find(function (x) { return x.id === id; });
+  if (!r) return sendJSON(res, 404, { ok: false, error: '没有这条根因：' + id });
+  const card = rootCard(r);
+  card.ok = true; card.kind = 'root'; card.question = ''; card.elapsedMs = 0;
+  sendJSON(res, 200, card);
+}
+
+
+// 采购底稿真检查：未审核底稿 + 单价为 0 的明细（只读）
+async function checkDraftRows() {
+  const out = [];
+  try {
+    const p = await getPool();
+    const un = await p.request().query(
+      "SELECT TOP 6 HCA001 AS no FROM DCSHCA WHERE ISNULL(HCA904,'')='' AND HCA001 LIKE '2%' ORDER BY HCA001 DESC");
+    if (un.recordset.length) {
+      out.push({ label: '还没审核的采购底稿', rows: un.recordset.map(function (r) { return r.no; }) });
+    }
+    const z = await p.request().query(
+      "SELECT TOP 6 B.HCB001 AS no, B.HCB003 AS item FROM DCSHCB B " +
+      "JOIN DCSHCA A ON A.HCA001 = B.HCB001 " +
+      "WHERE ISNULL(A.HCA904,'')='' AND ISNULL(B.HCB016,0) = 0 ORDER BY B.HCB001 DESC");
+    if (z.recordset.length) {
+      out.push({ label: '单价还是 0 的明细', rows: z.recordset.map(function (r) { return r.no + ' / ' + (r.item || ''); }) });
+    }
+  } catch (e) { /* 查不到就不显示，不影响卡片 */ }
+  return out;
+}
+
+
+// ── 客户画像扫描（全只读，产物放项目目录 source\projects\<db>.json）──────
+async function handleScanProfile(req, res) {
+  try {
+    const p = await getPool();
+    const one = async function (sqlText) {
+      try { const r = await p.request().query(sqlText); const row = (r.recordset && r.recordset[0]) || {}; const k = Object.keys(row)[0]; return Number(row[k] || 0); }
+      catch (e) { return -1; }
+    };
+    const path = require('path'); const fs = require('fs');
+
+    // ?evid=DCSH,QMS → 表族取证：行数 + 前 3 行样本（原样输出，不做解释）
+    const evid = new URL(req.url, 'http://127.0.0.1').searchParams.get('evid');
+    if (evid !== null) {
+      const pres = String(evid || '').split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean);
+      const rt = await p.request().query("SELECT TABLE_NAME AS n FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME");
+      const all = rt.recordset.map(function (r) { return r.n; });
+      const picked = all.filter(function (n) { return pres.some(function (pre) { return n.toUpperCase().indexOf(pre) === 0; }); });
+      const out = [];
+      for (const tb of picked) {
+        const item = { table: tb, rows: -1, cols: [], sample: [] };
+        try {
+          const c = await p.request().query('SELECT COUNT(*) AS n FROM ' + tb + ' WITH (NOLOCK)');
+          item.rows = Number(c.recordset[0].n || 0);
+          if (item.rows > 0) {
+            const s2 = await p.request().query('SELECT TOP 3 * FROM ' + tb + ' WITH (NOLOCK)');
+            const recs = s2.recordset || [];
+            if (recs.length) {
+              const keys = Object.keys(recs[0]).slice(0, 8);
+              item.cols = keys;
+              item.sample = recs.map(function (r) {
+                return keys.map(function (k) {
+                  let v = r[k];
+                  if (v instanceof Date) v = v.toISOString().slice(0, 19);
+                  return v === null || v === undefined ? '' : String(v).slice(0, 24);
+                });
+              });
+            }
+          }
+        } catch (e) { item.err = e.message; }
+        out.push(item);
+      }
+      return sendJSON(res, 200, { ok: true, prefix: pres, tables: out });
+    }
+
+    // ?tables=QMS,SGM  → 只列真实表名（不猜、不推断）
+    const qs = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const probe = qs.get('tables');
+    if (probe !== null) {
+      const pres = String(probe || '').split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean);
+      const rs = await p.request().query("SELECT TABLE_NAME AS n FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME");
+      const all = rs.recordset.map(function (r) { return r.n; });
+      const hit = pres.length ? all.filter(function (n) { return pres.some(function (pre) { return n.toUpperCase().indexOf(pre) === 0; }); }) : all;
+      return sendJSON(res, 200, { ok: true, total: all.length, prefix: pres, tables: hit });
+    }
+    const cfg = await p.request().query('SELECT DB_NAME() AS db, @@SERVERNAME AS srv');
+    const db = cfg.recordset[0].db, srv = cfg.recordset[0].srv;
+
+    const prof = { customer: db, db: db, server: srv, scannedAt: new Date().toISOString(), chains: {}, audit: {}, templates: [], quirks: [], terms: {}, evidence: {} };
+
+    // 环节：有单据量 = 走
+    // 表名全部来自 ?evid 取证 + 用户确认，不许猜（缺证据的环节宁可不列）
+    const chainDefs = [
+      ['采购底稿', 'DCSHCA'], ['采购单', 'DCSHCA'], ['进货单', 'DCSHDA'],
+      ['来料检验', 'QMSMFA'], ['工单', 'SGMRAA'],
+      ['生产领料', 'SGMRBA'], ['生产入库', 'SGMSAA'],
+      ['会计凭证', 'KJSNDA'], ['应收', 'YSFGDA'], ['应付', 'YSFGQA']
+    ];
+    for (const [name, tbl] of chainDefs) {
+      const n = await one('SELECT COUNT(*) AS n FROM ' + tbl + ' WITH (NOLOCK)');
+      prof.chains[name] = { rows: n, mode: n > 0 ? '走' : (n === 0 ? '不走' : '未知'), conf: n > 30 ? 0.95 : (n > 0 ? 0.7 : 0.9), ev: tbl + ' 行数 ' + n };
+    }
+
+    // 审核习惯：底稿 / 进货单
+    const auditPairs = [['采购底稿', 'DCSHCA', 'HCA904'], ['进货单', 'DCSHDA', 'HDA904']];
+    for (const [name, head, aud] of auditPairs) {
+      const total = await one('SELECT COUNT(*) AS n FROM ' + head + ' WITH (NOLOCK)');
+      const done = await one("SELECT COUNT(*) AS n FROM " + head + " WITH (NOLOCK) WHERE ISNULL(" + aud + ",'') <> ''");
+      if (total > 0 && done >= 0) {
+        prof.audit[name] = { total: total, audited: done, rate: Math.round((done / total) * 100) / 100, ev: head + ' 已审 ' + done + '/' + total };
+      }
+    }
+
+    // 模板：kb/templates 目录 + 名字
+    const dirs = [path.join(__dirname, '..', 'kb', 'templates'), path.join(BASE_DIR, 'kb', 'templates')];
+    for (const d of dirs) {
+      try { if (fs.existsSync(d)) { prof.templates = fs.readdirSync(d).filter(function (f) { return /\.(xlsx|xls)$/i.test(f); }).slice(0, 40); break; } } catch (e) {}
+    }
+
+    // 术语
+    try {
+      const syn = require(path.join(__dirname, '..', 'kb', 'synonyms.json'));
+      prof.terms = syn || {};
+    } catch (e) {}
+
+    const outDir = path.join(__dirname, '..', 'projects');
+    try { if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true }); } catch (e) {}
+    const outFile = path.join(outDir, db + '.json');
+    let saved = outFile;
+    try { fs.writeFileSync(outFile, JSON.stringify(prof, null, 2), 'utf8'); }
+    catch (e) { saved = ''; }
+
+    sendJSON(res, 200, { ok: true, db: db, server: srv, file: saved, profile: prof });
+  } catch (e) {
+    sendJSON(res, 500, { ok: false, error: e.message });
+  }
+}
+
+let _profCache = null;
+function loadProfile() {
+  if (_profCache) return _profCache;
+  try {
+    const dir = path.join(__dirname, '..', 'projects');
+    const files = fs.readdirSync(dir).filter(function (f) { return f.slice(-5) === '.json'; });
+    if (!files.length) return null;
+    files.sort(function (a, b) { return fs.statSync(path.join(dir, b)).mtimeMs - fs.statSync(path.join(dir, a)).mtimeMs; });
+    _profCache = JSON.parse(fs.readFileSync(path.join(dir, files[0]), 'utf8'));
+  } catch (eProfLoad) { _profCache = null; }
+  return _profCache;
+}
+
 async function handleAsk(req, res) {
   const t0 = Date.now();
   let body = {};
@@ -3293,6 +3483,25 @@ async function handleAsk(req, res) {
     const rootHit = askRoot(q);
     if (rootHit) {
       const card = rootCard(rootHit);
+  if (rootHit && rootHit.where && rootHit.where.length) card.where = rootHit.where;
+  card.next = (card.next || []).map(function (x) { return (x && typeof x === 'object') ? (x.label || x.text || '') : String(x); }).filter(Boolean);
+  card.caveats = (card.caveats || []).map(function (x) { return (x && typeof x === 'object') ? (x.label || x.text || '') : String(x); }).filter(Boolean);
+  if (rootHit && /^draft/.test(String(rootHit.id || ''))) {
+    try { const rows = await checkDraftRows(); if (rows.length) card.checks = rows; } catch (e2) {}
+    try {
+      const prof = loadProfile();
+      if (prof && prof.chains) {
+        const ch = prof.chains;
+        const on = Object.keys(ch).filter(function (k) { return ch[k].mode === '走'; });
+        const off = Object.keys(ch).filter(function (k) { return ch[k].mode === '不走'; });
+        const au = prof.audit && prof.audit['采购底稿'];
+        let note = '这家客户的环节：' + (on.slice(0, 6).join('、') || '未识别');
+        if (au) note += '；采购底稿审核率 ' + Math.round(au.rate * 100) + '%';
+        card.profileNote = note;
+        if (off.length) card.next = (card.next || []).concat(['这家客户没在用的环节：' + off.join('、')]);
+      }
+    } catch (eProfUse) {}
+  }
       // 同一症状可能对应多种原因：给出「也可能是」候选（点一下换一条根因）
       try {
         const others = loadRoots().map(function (r) {
@@ -3305,7 +3514,9 @@ async function handleAsk(req, res) {
         }).filter(Boolean).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 2);
         if (others.length) {
           card.also = others.map(function (x) {
-            return { id: x.r.id, name: x.r.name, ask: (x.r.symptoms && x.r.symptoms[1]) || x.r.name };
+            const nm = String(x.r.name || '');
+            const cause = nm.indexOf('：') >= 0 ? nm.split('：')[1] : nm;
+            return { id: x.r.id, name: nm, ask: cause };
           });
           card.suggestions = card.also.map(function (x) { return x.ask; });
         }
@@ -4029,6 +4240,9 @@ function handleRequest(req, res) {
   if (u.pathname.startsWith('/api/ui/')) {
     return UI.handle(req, res, u, { sendJSON });
   }
+  if (u.pathname === '/api/docstate') return handleDocState(req, res);
+  if (u.pathname === '/api/root') return handleRootById(req, res);
+  if (u.pathname === '/api/scan') return handleScanProfile(req, res);
   if (u.pathname === '/api/menu') {
     const q = (u.searchParams.get('q') || '').trim();
     const limit = Math.min(Number(u.searchParams.get('limit')) || 8, 30);

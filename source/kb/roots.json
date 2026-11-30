@@ -63,6 +63,9 @@
       },
       "caveats": [
         "抛转后会在采购单里形成正式单据，确认这几张确实要现在买"
+      ],
+      "where": [
+        "采购管理 → 采购管理 → 采购单（点工具栏【取单】看可取底稿）"
       ]
     },
     {
@@ -89,6 +92,9 @@
       "check": null,
       "caveats": [
         "审核会真实增加库存和应付，确认货到了再点"
+      ],
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
       ]
     },
     {
@@ -140,6 +146,9 @@
       "check": null,
       "caveats": [
         "同一张进货单不要在两张结算单里重复挂"
+      ],
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
       ]
     },
     {
@@ -168,6 +177,9 @@
       "check": null,
       "caveats": [
         "别直接改总账余额去凑——会把差异藏起来，越滚越大"
+      ],
+      "where": [
+        "存货管理 → 库存明细表（与总账对照）"
       ]
     },
     {
@@ -313,7 +325,10 @@
         "已结束或已结案的订单也取不到"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 销货管理 → 销货单（点工具栏【取单】看可取订单）"
+      ]
     },
     {
       "id": "so-cust-missing",
@@ -347,7 +362,10 @@
         "商品停用后历史订单仍可查但取单会拦"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 销货管理 → 销货单（点工具栏【取单】看可取订单）"
+      ]
     },
     {
       "id": "so-pick-condition",
@@ -381,7 +399,10 @@
         "取单默认只显示未交完的订单"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 销货管理 → 销货单（点工具栏【取单】看可取订单）"
+      ]
     },
     {
       "id": "inv-po-unaudited",
@@ -415,7 +436,10 @@
         "采购单已结束的也取不到"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
+      ]
     },
     {
       "id": "inv-supplier-missing",
@@ -449,7 +473,10 @@
         "供应商编码重复会导致取单串户"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
+      ]
     },
     {
       "id": "inv-already-picked",
@@ -483,7 +510,10 @@
         "删过进货单没回写会导致数量虚高，需重新过账"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
+      ]
     },
     {
       "id": "draft-price-zero",
@@ -517,7 +547,10 @@
         "intent": "draft-throw",
         "label": "未审核底稿 / 单价为 0 的明细"
       },
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购管理 → 采购底稿（工具栏【抛转】转采购单）"
+      ]
     },
     {
       "id": "draft-dup",
@@ -548,7 +581,10 @@
         "作废的采购单不解除占用"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购管理 → 采购底稿（工具栏【抛转】转采购单）"
+      ]
     },
     {
       "id": "po-draft-unaudited",
@@ -583,7 +619,10 @@
         "底稿单价为 0 抛转会失败"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购管理 → 采购单（点工具栏【取单】看可取底稿）"
+      ]
     },
     {
       "id": "po-draft-picked",
@@ -617,7 +656,10 @@
         "同一底稿可分次取，但需底稿允许拆分"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购管理 → 采购单（点工具栏【取单】看可取底稿）"
+      ]
     },
     {
       "id": "invoice-order-closed",
@@ -649,7 +691,10 @@
         "部分开票的订单仍可取，但只能开剩余金额"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 发票管理 → 预开发票（点【取单】看可开票订单）"
+      ]
     },
     {
       "id": "invoice-tax-missing",
@@ -681,7 +726,10 @@
         "税率取的是客户信息，不是商品"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 发票管理 → 预开发票（点【取单】看可开票订单）"
+      ]
     },
     {
       "id": "wo-stock-not-posted",
@@ -713,7 +761,10 @@
         "未审核的领料不计入在制"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "生产管理 → 工单管理 → 工单（看领料/入库/报废明细）"
+      ]
     },
     {
       "id": "wo-scrap-missing",
@@ -745,7 +796,10 @@
         "报废单跨月录会影响当月成本"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "生产管理 → 工单管理 → 工单（看领料/入库/报废明细）"
+      ]
     },
     {
       "id": "wo-cross-period",
@@ -776,7 +830,10 @@
         "反结账会重算后续全部期间"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "生产管理 → 工单管理 → 工单（看领料/入库/报废明细）"
+      ]
     },
     {
       "id": "voucher-vs-doc-diff",
@@ -883,7 +940,10 @@
         "销货退回走另一套模板"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 销货管理 → 销货单（点工具栏【取单】看可取订单）"
+      ]
     },
     {
       "id": "so-amount-diff",
@@ -912,7 +972,10 @@
         "未审核的销货单不挂应收"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 销货管理 → 销货单（点工具栏【取单】看可取订单）"
+      ]
     },
     {
       "id": "so-cost-diff",
@@ -940,7 +1003,10 @@
         "成本重算会改历史毛利"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "销售管理 → 销货管理 → 销货单（点工具栏【取单】看可取订单）"
+      ]
     },
     {
       "id": "po-amount-diff",
@@ -968,7 +1034,10 @@
         "已抛转的采购单改价不回写应付"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购管理 → 采购单（点工具栏【取单】看可取底稿）"
+      ]
     },
     {
       "id": "po-price-diff",
@@ -997,7 +1066,10 @@
         "改价要有备注，否则审计过不去"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购管理 → 采购单（点工具栏【取单】看可取底稿）"
+      ]
     },
     {
       "id": "inv-cost-diff",
@@ -1025,7 +1097,10 @@
         "跨月改价需做成本调整单"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
+      ]
     },
     {
       "id": "inv-return-diff",
@@ -1053,7 +1128,10 @@
         "退货单审核后才冲应付"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
+      ]
     },
     {
       "id": "wo-so-not-audited",
@@ -1082,7 +1160,10 @@
         "已结案订单不能转工单"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "生产管理 → 工单管理 → 工单（看领料/入库/报废明细）"
+      ]
     },
     {
       "id": "wo-bom-missing",
@@ -1111,7 +1192,10 @@
         "BOM 改过要重新审核"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "生产管理 → 工单管理 → 工单（看领料/入库/报废明细）"
+      ]
     },
     {
       "id": "ap-settle-diff",
@@ -1145,7 +1229,10 @@
         "红冲结算单要对应红冲凭证"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "会计总账 → 凭证处理 → 自动分录科目模板（按单据类型查科目配置）"
+      ]
     },
     {
       "id": "inv-voucher-template",
@@ -1180,7 +1267,10 @@
         "改模板影响以后所有进货单"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
+      ]
     },
     {
       "id": "inv-voucher-period",
@@ -1215,7 +1305,10 @@
         "反结账影响后续全部期间"
       ],
       "caveats": null,
-      "check": null
+      "check": null,
+      "where": [
+        "采购管理 → 采购入库 → 进货单（点工具栏【取单】看可取采购单）"
+      ]
     }
   ]
 }

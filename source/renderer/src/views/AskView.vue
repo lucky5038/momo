@@ -227,6 +227,25 @@ async function pickSamples() {
 
 const ctx = ref<{ doc?: string; label?: string }>({})
 
+/** 点「也可能是」的候选：能找到对应根因就直接换卡，找不到再退回普通提问 */
+async function missed(text: string) {
+  const hit = (res.value?.also || []).find((x: any) => x.ask === text)
+  if (hit?.id) {
+    err.value = ''
+    try {
+      const r = await fetch('/api/root?id=' + encodeURIComponent(hit.id))
+      const j = await r.json()
+      if (j && j.ok !== false && j.title) {
+        res.value = j as any
+        return
+      }
+    } catch (e) {
+      /* 落到普通提问 */
+    }
+  }
+  await submit(text)
+}
+
 async function submit(text?: string) {
   const word = (text ?? q.value).trim()
   if (!word) return
@@ -491,7 +510,7 @@ function reset() {
         <div v-if="res.suggestions?.length && !res.abilities?.length" class="card">
           <h4>也可能是这些原因</h4>
           <div class="chips">
-            <button v-for="s in res.suggestions" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
+            <button v-for="s in res.suggestions" :key="s" class="chip" @click="missed(s)">{{ s }}</button>
           </div>
         </div>
 
