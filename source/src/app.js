@@ -2300,6 +2300,9 @@ function kbPrep(d) {
   if (d.questionRaw) kbBigrams(d.questionRaw).forEach(function (g) { set.add(g); });
   if (d.questionPositive) kbBigrams(d.questionPositive).forEach(function (g) { set.add(g); });
   d.bg = Array.from(set);
+  const ansTxt = Array.isArray(d.answer) ? d.answer.join(' ') : String(d.answer || '');
+  d.bgA = kbBigrams(ansTxt);
+  d.ansLen = ansTxt.length;
   return d;
 }
 
@@ -2357,15 +2360,18 @@ function askKb(q, limit) {
     const d = kb.docs[id];
     let hit = 0;
     for (let i = 0; i < d.bg.length; i++) if (qSet.has(d.bg[i])) hit += 1;
-    if (hit < 4) return;
+    if (hit < 3) return;
     const coverage = hit / qSet.size;
+    if (coverage < 0.5) return;
     const dice = (2 * hit) / (qSet.size + d.bg.length);
-    if (coverage < 0.55) return;
-    let score = 0.65 * coverage + 0.35 * dice;
-    // 长答案只靠零星重合容易误命中，给一点惩罚
-    const ansLen = Array.isArray(d.answer) ? d.answer.join('').length : String(d.answer || '').length;
-    if (ansLen > 240) score *= 0.9;
-    if (ansLen > 600) score *= 0.85;
+    // 答案侧只作辅助（命中答案里的词说明方向对，但权重低）
+    let hitA = 0;
+    for (let i = 0; i < d.bgA.length; i++) if (qSet.has(d.bgA[i])) hitA += 1;
+    const aRatio = hitA / qSet.size;
+    // 长度归一：长答案天然吃亏，用 1/(1+log(1+len/200)) 折中
+    const lenNorm = 1 / (1 + Math.log(1 + (d.ansLen || 0) / 200));
+    const srcW = d.kind === 'exam' ? 1 : d.kind === 'reference' ? 0.9 : 0.98;
+    let score = (0.7 * coverage + 0.3 * dice) * lenNorm * srcW + 0.08 * Math.min(1, aRatio);
     // 问句里有明确实体（单据/模块），命中条目必须也提到它
     if (anchors.length) {
       const txt = String(d.question || '') + ' ' + (Array.isArray(d.answer) ? d.answer.join(' ') : String(d.answer || ''));
@@ -2373,7 +2379,7 @@ function askKb(q, limit) {
       if (!hasAnchor) return;
       score += 0.03;
     }
-    if (score >= 0.5) scored.push({ doc: d, score: score });
+    if (score >= 0.42) scored.push({ doc: d, score: score });
   });
   scored.sort(function (a, b) {
     return b.score - a.score;
@@ -2605,12 +2611,16 @@ function findDocMention(q0) {
 }
 
 const HELP_RE = /(我不会|不会用|不会操作|不太会|教我用|教我一下|怎么用|怎么操作|有什么用|干嘛的|干什么的|是做什么|做什么的)/;
+/** 更具体的意图：问字段位置 / 问菜单位置 —— 命中时「介绍/引导」必须让位 */
+const FILL_ANY_RE = /(怎么填|怎么录|怎么输入|怎么维护|在哪填|在哪录|在哪输入|在哪维护|在哪里填|在哪儿填|在哪里录|在哪儿录)/;
+const MENU_ANY_RE = /(在哪个?菜单|在哪打开|在哪里打开|在哪个功能|在哪能找到|在哪儿打开|在哪个地方|在哪里\s*[？?]?$|在哪儿\s*[？?]?$)/;
 
 function askDocIntro(q) {
   const d = findDocMention(q);
   if (!d) return null;
   const bare = q.replace(/[\s？?。.！!，,]/g, '');
   const isBare = bare === d.name;
+  if (FILL_ANY_RE.test(q) || MENU_ANY_RE.test(q)) return null; // 更具体的意图优先
   if (!isBare && !HELP_RE.test(q)) return null;
   const teach = /我不会|不会用|不会操作|不太会|教我用|教我一下|怎么用|怎么操作/.test(q);
   return {
@@ -2923,6 +2933,7 @@ const ASK_GUIDES = [
 ];
 
 function askGuide(q) {
+  if (FILL_ANY_RE.test(q) || MENU_ANY_RE.test(q)) return null; // 更具体的意图优先
   if (!/(怎么|如何|流程|步骤|要建什么|先建什么|做什么|我不会)/.test(q)) return null;
   const g = ASK_GUIDES.find(function (it) { return it.test.test(q); });
   if (!g) return null;
@@ -2987,6 +2998,24 @@ const ASK_ABILITIES = [
   { label: '某个流程怎么走', example: '销售怎么走' },
   { label: '抛转/审核卡住了', example: '采购底稿抛转不了' }
 ];
+
+/**
+ * 答不上来的问题落盘：每周复盘用（tools/kb-unanswered.py）
+ * 位置：<userData>/kb-unanswered.jsonl，一行一条
+ */
+function logUnanswered(q, extra) {
+  try {
+    const dir = BASE_DIR;
+    const file = path.join(dir, 'kb-unanswered.jsonl');
+    const row = {
+      t: new Date().toISOString(),
+      q: String(q || '').slice(0, 200),
+      kind: (extra && extra.kind) || 'unknown',
+      hint: (extra && extra.hint) || ''
+    };
+    fs.appendFileSync(file, JSON.stringify(row) + '\n', 'utf8');
+  } catch (e) { /* 记录失败不影响回答 */ }
+}
 
 async function handleAsk(req, res) {
   const t0 = Date.now();
@@ -3117,6 +3146,7 @@ async function handleAsk(req, res) {
         return sendJSON(res, 200, fieldOut);
       }
     } catch (e) { /* 落回不会查 */ }
+    logUnanswered(q, { kind: 'unknown' });
     return sendJSON(res, 200, {
       ok: true,
       intent: 'unknown',

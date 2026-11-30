@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "note": "未命中问题清单（人工补答案后并入 faq.json / service.json）",
+  "generatedAt": "2026-11-30T09:00:04",
+  "total": 2,
+  "items": [
+    {
+      "q": "今天天气怎么样",
+      "count": 1,
+      "status": "待补答案"
+    },
+    {
+      "q": "帮我写一首诗",
+      "count": 1,
+      "status": "待补答案"
+    }
+  ]
+}
