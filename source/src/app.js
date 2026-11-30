@@ -2160,7 +2160,7 @@ const ASK_INTENTS = [
     keywords: ['抛转', '抛不出去', '抛不了', '转采购单', '采购底稿', '底稿'],
     where: [
       '采购管理 → 采购管理 → 采购底稿（PURCC03）：看「审核」列是否已审核',
-      '采购管理 → 采购管理 → 采购单（PURCC04）：点「取单 / 抛转」把底稿拉进来'
+      '采购管理 → 采购管理 → 采购底稿（PURCC03）：选中底稿点工具栏【抛转】，转成采购单（采购单只做「取单」，没有抛转）'
     ]
   },
   {
@@ -2221,7 +2221,7 @@ function loadKb() {
   KB_DIRS.forEach(function (dir) {
     const exam = path.join(dir, 'exam');
     collectKbFiles(exam, 'exam', files);
-    ['rules.json', 'reference.json', 'faq.json', 'service.json'].forEach(function (n) {
+    ['rules.json', 'reference.json', 'faq.json', 'service.json', 'supplement.json'].forEach(function (n) {
       const f = path.join(dir, n);
       if (fs.existsSync(f)) files.push({ kind: n.replace('.json', ''), file: f });
     });
@@ -2311,6 +2311,8 @@ function kbPrep(d) {
   d.bg = Array.from(set);
   const ansTxt = Array.isArray(d.answer) ? d.answer.join(' ') : String(d.answer || '');
   d.bgA = kbBigrams(ansTxt);
+  // 补充知识库是「要点清单」，标题很短，正文必须一起参与匹配，否则问不出细节
+  if (d.source === '补充知识库') kbBigrams(ansTxt).forEach(function (g) { set.add(g); });
   d.ansLen = ansTxt.length;
   return d;
 }
@@ -2424,7 +2426,10 @@ function askKb(q, limit, vec) {
     const aRatio = hitA / qSet.size;
     // 长度归一：长答案天然吃亏，用 1/(1+log(1+len/200)) 折中
     const lenNorm = 1 / (1 + Math.log(1 + (d.ansLen || 0) / 200));
-    const srcW = d.kind === 'exam' ? 1 : d.kind === 'reference' ? 0.9 : 0.98;
+    const srcW = d.source === '补充知识库' ? 1.45
+      : d.kind === 'exam' ? 1
+      : d.kind === 'reference' ? 0.9
+      : 0.98;
     let bm = (0.7 * coverage + 0.3 * dice) * lenNorm * srcW + 0.08 * Math.min(1, aRatio);
     // 语义救回来的条目：余弦占六成，字面占四成（字面 0 也能靠语义站住）
     let score = cos >= 0.68 ? 0.6 * cos + 0.4 * bm : bm;
@@ -2555,7 +2560,7 @@ async function askDraftThrow(p) {
       : '没查到明显问题，可能要看具体是哪一张底稿。',
     checks: checks,
     next: bad.length
-      ? ['先在「采购底稿」里把上面几张审核掉', '再回采购单点【抛转】，列表里就能选到它们']
+      ? ['先在「采购底稿」里把上面几张审核掉', '再在「采购底稿」里选中它们点【抛转】，就会生成采购单']
       : ['告诉我具体是哪一张底稿（单号），我再往下查']
   };
 }
@@ -3032,6 +3037,85 @@ const ASK_GUIDES = [
   },
 ];
 
+var _rootsCache = null;
+function loadRoots() {
+  if (_rootsCache) return _rootsCache;
+  let list = [];
+  // 优先 require（打包/开发都能定位到随包资源），失败再回退文件读取
+  try {
+    const mod = require(path.join(__dirname, '..', 'kb', 'roots.json'));
+    list = (mod && mod.roots) || (Array.isArray(mod) ? mod : []);
+  } catch (e1) {
+    const cands = [path.join(BASE_DIR, 'kb', 'roots.json'), path.join(__dirname, '..', 'kb', 'roots.json')];
+    for (let k = 0; k < cands.length; k++) {
+      try {
+        const j = JSON.parse(fs.readFileSync(cands[k], 'utf8'));
+        const arr = (j && j.roots) || (Array.isArray(j) ? j : []);
+        if (arr && arr.length) { list = arr; break; }
+      } catch (e2) { /* 试下一个 */ }
+    }
+  }
+  list = (list || []).map(function (r) {
+    let sy = r && r.symptoms;
+    if (typeof sy === 'string') sy = [sy];
+    if (!Array.isArray(sy)) sy = [];
+    r.symptoms = sy.filter(function (s) { return s && String(s).length >= 6; });
+    let dc = r && r.docs;
+    if (typeof dc === 'string') dc = [dc];
+    r.docs = Array.isArray(dc) ? dc : [];
+    return r;
+  });
+  _rootsCache = list;
+  return _rootsCache;
+}
+
+function askRoot(q) {
+  const list = loadRoots();
+  if (!list.length) return null;
+  let bestRoot = null, bestHit = 0;
+  list.forEach(function (r) {
+    let hit = 0;
+    (r.symptoms || []).forEach(function (s) { if (s && q.indexOf(s) >= 0) hit += 2; });
+    (r.docs || []).forEach(function (d) { if (d && q.toUpperCase().indexOf(String(d).toUpperCase()) >= 0) hit += 1; });
+    if (hit > bestHit) { bestHit = hit; bestRoot = r; }
+  });
+  if (!bestRoot || bestHit < 2) return null;
+  return bestRoot;
+}
+
+function rootCard(r) {
+  r = Object.assign({ where: [], steps: [], checks: [], notes: [], next: [] }, r);
+  ['how', 'steps', 'caveats', 'where', 'notes', 'next', 'checks', 'docs'].forEach(function (k) {
+    if (r[k] && !Array.isArray(r[k])) r[k] = [r[k]];
+    if (!Array.isArray(r[k])) r[k] = [];
+  });
+  if (Array.isArray(r.why)) r.why = r.why.join(' ');
+  if (Array.isArray(r.weCan)) r.weCan = r.weCan.join('；');
+  r.why = String(r.why || '');
+  r.weCan = String(r.weCan || '');
+  const why = String(r.why || '');
+  const we = String(r.weCan || '');
+  return {
+    kind: 'root',
+    rootId: r.id,
+    title: r.name,
+    summary: why + (we ? '\n\n我们能帮到哪：' + we : ''),
+    module: r.module,
+    checkLabel: (r.check && r.check.label) || '',
+    checkIntent: (r.check && r.check.intent) || '',
+    steps: r.how || [],
+    weCan: we,
+    caveats: r.caveats || [],
+    where: [],
+    entries: (r.how || []).map(function (h, i2) { return { n: i2 + 1, title: h, desc: '' }; }),
+    checks: [],
+    suggestions: [],
+    abilities: [],
+    notes: [],
+    next: (r.caveats || []).slice()
+  };
+}
+
 function askGuide(q) {
   if (FILL_ANY_RE.test(q) || MENU_ANY_RE.test(q)) return null; // 更具体的意图优先
   if (!/(怎么|如何|流程|步骤|要建什么|先建什么|做什么|我不会)/.test(q)) return null;
@@ -3204,6 +3288,52 @@ async function handleAsk(req, res) {
     guideOut.elapsedMs = Date.now() - t0;
     return sendJSON(res, 200, guideOut);
   }
+  // 根因归类：先判「哪个流程卡住了」（诊断优先于查字典）
+  try {
+    const rootHit = askRoot(q);
+    if (rootHit) {
+      const card = rootCard(rootHit);
+      // 同一症状可能对应多种原因：给出「也可能是」候选（点一下换一条根因）
+      try {
+        const others = loadRoots().map(function (r) {
+          if (!r || r.id === rootHit.id) return null;
+          let sc = 0;
+          (r.symptoms || []).forEach(function (x) { if (x && q.indexOf(x) >= 0) sc += 2; });
+          const qu = q.toUpperCase();
+          (r.docs || []).forEach(function (x) { if (x && qu.indexOf(String(x).toUpperCase()) >= 0) sc += 1; });
+          return sc >= 2 ? { r: r, sc: sc } : null;
+        }).filter(Boolean).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 2);
+        if (others.length) {
+          card.also = others.map(function (x) {
+            return { id: x.r.id, name: x.r.name, ask: (x.r.symptoms && x.r.symptoms[1]) || x.r.name };
+          });
+          card.suggestions = card.also.map(function (x) { return x.ask; });
+        }
+      } catch (eAlso) {}
+      if (card.checkIntent) {
+        const it0 = ASK_INTENTS.find(function (x) { return x.id === card.checkIntent; });
+        if (it0) {
+          try {
+            const p0 = await getPool();
+            const live = it0.id === 'pending-approvals' ? await askPendingApprovals(p0) : await askDraftThrow(p0);
+            if (live && live.entries && live.entries.length) {
+              card.entries = card.entries.concat(live.entries);
+              card.checked = true;
+              card.checkSummary = live.title || '';
+            } else {
+              card.checkSummary = '实时检查这次没查出问题（数据可能已变化）';
+            }
+          } catch (eLive) { card.checkSummary = '实时检查这次没跑通，先按下面步骤自查'; }
+        }
+      }
+      card.next = [card.weCan].concat(card.caveats || []).filter(Boolean);
+      card.ok = true;
+      card.question = q;
+      card.elapsedMs = Date.now() - t0;
+      return sendJSON(res, 200, card);
+    }
+  } catch (eRoot) { /* 根因库异常则跳过，不影响正常问答 */ }
+
   // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
   let vecScores = null;
   try {
@@ -3215,6 +3345,12 @@ async function handleAsk(req, res) {
     kbHits = askKb(q, 0, vecScores);
   } catch (e) {
     kbErr = String(e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e);
+  }
+  if (String(req.url || '').indexOf('dbg=roots') >= 0) {
+    const rr = loadRoots();
+    const qq = String(body && body.q || '');
+    const hit = askRoot(qq);
+    return sendJSON(res, 200, { ok: true, kind: 'dbgroots', count: rr.length, ids: rr.slice(0, 5).map(function (x) { return x.id; }), q: qq, hit: hit ? hit.id : null });
   }
   if (String(req.url || '').indexOf('dbg=1') >= 0) {
     return sendJSON(res, 200, {
@@ -3231,9 +3367,14 @@ async function handleAsk(req, res) {
     // 过滤后为空说明这个单据名不是真约束（问句里顺带提到），别把结果清空
     if (filtered.length) kbHits = filtered;
   }
-  const hitFirst = ASK_INTENTS.find(function (it) {
+  let hitFirst = ASK_INTENTS.find(function (it) {
     return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });
   });
+  // 意图别抢不属于它的问题：问的是供应商价格，就别答「采购底稿转不出采购单」
+  if (hitFirst && hitFirst.id === 'draft-throw') {
+    if (!/底稿|采购单/.test(q)) hitFirst = null;
+    if (/供应商|价格|报价/.test(q)) hitFirst = null;
+  }
   if (!hitFirst && kbHits.length) {
     return sendJSON(res, 200, {
       ok: true,
@@ -3282,8 +3423,29 @@ async function handleAsk(req, res) {
     const p = await getPool();
     const out = hit.id === 'pending-approvals' ? await askPendingApprovals(p) : await askDraftThrow(p);
     out.ok = true;
+    out.kind = out.kind || 'intent';
     out.intent = hit.id;
     out.question = q;
+    // 库里现在没有可指的原因时，别给一张空卡：退回知识库/给一句实话
+    if (!Array.isArray(out.entries) || !out.entries.length) {
+      if (kbHits.length) {
+        return sendJSON(res, 200, {
+          ok: true,
+          kind: 'kb',
+          intent: 'kb',
+          question: q,
+          title: '实时检查暂时没查出原因，知识库里有这些说法',
+          summary: '',
+          entries: kbHits,
+          suggestions: [],
+          checks: [],
+          next: [],
+          elapsedMs: Date.now() - t0
+        });
+      }
+      out.title = out.title || '现在没查出问题';
+      out.summary = out.summary || '当前没有未审核的底稿，也没有单价为 0 的明细。';
+    }
     if (kbHits.length) out.kbEntries = kbHits;
     out.where = hit.where || [];
     out.elapsedMs = Date.now() - t0;

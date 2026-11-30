@@ -187,11 +187,21 @@ const FALLBACK_SAMPLES = [
   '进货单审核不了怎么办',
   '还有哪些单据卡在未审核',
 ]
+function shuffle<T>(arr: T[]): T[] {
+  const a = arr.slice()
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = a[i]; a[i] = a[j]; a[j] = tmp
+  }
+  return a
+}
+
 const samples = ref<{ label: string; text: string }[]>([])
+const phText = ref('比如：采购底稿无法抛转是什么问题')
 
 /** 题库答案里去掉「A、」这种选项前缀，直接给内容 */
 const stripPrefix = (s: string) => s.replace(/^[A-D]、\s*/, '').trim()
-const expanded = ref(-1)
+const expanded = ref(0)
 /** 答案统一按条目列：字号、字重全部一致，不再区分"大答案 / 小答案" */
 async function pickSamples() {
   const take = <T,>(arr: T[], n: number) => {
@@ -204,13 +214,15 @@ async function pickSamples() {
     const r = await api.kbQuestions(10)
     const items = (r.items || []).filter((i) => i.question)
     if (items.length) {
-      samples.value = take(items, 3).map((i) => ({ label: i.short || i.question, text: i.question }))
+      samples.value = take(shuffle(items), 3).map((i) => ({ label: i.short || i.question, text: i.question }))
+      if (samples.value.length) phText.value = samples.value[0].text
       return
     }
   } catch {
     /* 知识库读不到就退回静态池 */
   }
-  samples.value = take(FALLBACK_SAMPLES, 3).map((s) => ({ label: s, text: s }))
+  samples.value = take(shuffle(FALLBACK_SAMPLES), 3).map((s) => ({ label: s, text: s }))
+  if (samples.value.length) phText.value = samples.value[0].text
 }
 
 const ctx = ref<{ doc?: string; label?: string }>({})
@@ -278,7 +290,7 @@ function reset() {
   <div class="ask" :class="{ compact: !!res }">
     <div class="inner">
       <div v-if="!res" class="hero">
-        <h1>有什么问题，直接问</h1>
+        <h1>问就行了，我什么都会</h1>
         <p class="sub">用你自己的话说，比如「采购底稿抛不出去」「进货单审核不了」</p>
       </div>
 
@@ -287,7 +299,7 @@ function reset() {
           <input
             ref="inputEl"
             v-model="q"
-            placeholder="比如：采购底稿无法抛转是什么问题"
+            :placeholder="phText"
             @keydown.enter="submit()"
           />
           <button class="send" :disabled="loading" @click="submit()">
@@ -325,7 +337,7 @@ function reset() {
         </div>
 
         <div v-if="res.kind === 'kb' && res.entries?.length" class="kblist">
-          <p class="kbhint">按可能性排的，点一条看完整做法：</p>
+          <p class="kbhint">按可能性排的，第一条已展开：</p>
           <div
             v-for="(e, i) in res.entries"
             :key="i"
@@ -336,7 +348,7 @@ function reset() {
               <span class="kbi">{{ i + 1 }}</span>
               <div class="kbmain">
                 <p class="kbt">{{ e.title || e.question }}</p>
-                <p class="kbs">{{ e.summary }}</p>
+                <p v-if="expanded !== i" class="kbs">{{ e.summary }}</p>
               </div>
               <span v-if="e.doc" class="kbdoc">{{ e.doc }}</span>
               <span class="kbchev">{{ expanded === i ? '收起' : '展开' }}</span>
@@ -442,14 +454,12 @@ function reset() {
               <button v-if="g.code || g.name" class="btn ghost small" type="button" :disabled="locating" @click="markMenu(g.code, g.name)">
                 在易助里标出来
               </button>
+              <button v-if="i === 0" class="btn ghost small" type="button" :disabled="shooting" @click="shoot">
+                {{ shooting ? '截图...' : '截一张易助当前界面' }}
+              </button>
             </li>
           </ul>
-          <div class="shotbar">
-            <button class="btn ghost small" type="button" :disabled="shooting" @click="shoot">
-              {{ shooting ? '截图...' : '截一张易助当前界面' }}
-            </button>
-            <span v-if="shotMsg" class="sub">{{ shotMsg }}</span>
-          </div>
+          <div v-if="shotMsg" class="sub" style="margin-top:6px">{{ shotMsg }}</div>
           <div v-if="markMsg" class="sub" style="margin-top: 6px">{{ markMsg }}（{{ markCode }}）</div>
           <ImageZoom v-if="markUrl" class="shotbox" :src="markUrl" alt="易助菜单位置（放大）" />
           <a v-if="markFull" class="sub" :href="markFull" target="_blank" rel="noreferrer" style="display: inline-block; margin-top: 4px">
@@ -479,7 +489,7 @@ function reset() {
         </div>
 
         <div v-if="res.suggestions?.length && !res.abilities?.length" class="card">
-          <h4>你也可以直接问</h4>
+          <h4>也可能是这些原因</h4>
           <div class="chips">
             <button v-for="s in res.suggestions" :key="s" class="chip" @click="submit(s)">{{ s }}</button>
           </div>
@@ -953,4 +963,20 @@ function reset() {
   color: var(--ink-4);
   line-height: 1.6;
 }
+
+/* 再问一个：加大、做成按钮感 */
+.again { font-size: 13px !important; padding: 5px 12px !important; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: var(--seal); font-weight: 600; }
+.again:hover { background: #faf6ee; }
+
+/* 「截一张易助当前界面」与「在易助里标出来」并排，不许换行 */
+.shotbar { display: flex !important; flex-wrap: nowrap !important; align-items: center;
+  justify-content: space-between; gap: 10px; }
+.shotbar .btn { white-space: nowrap; font-size: 12.5px; padding: 5px 10px; flex: 0 0 auto; }
+.shotbar > * { flex: 0 0 auto; }
+
+/* 「在哪儿看」每一行：文字占满，按钮固定宽，整行不换行 */
+.whereList li { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.whereList li > span:first-child { flex: 1 1 auto; min-width: 0; }
+.whereList li .btn { flex: 0 0 auto; white-space: nowrap; font-size: 12.5px; padding: 5px 10px; }
 </style>

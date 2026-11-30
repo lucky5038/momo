@@ -400,6 +400,24 @@ $r = Get-RectOf $leaf
 # 记录我们动过的菜单节点，定位完成后原样恢复，避免"点采购管理销售管理也展开"
 $nbTouched = New-Object System.Collections.ArrayList
 $nbTouchedLi = New-Object System.Collections.ArrayList
+# 进来先把上一轮残留的展开状态清掉：只留根列表，其余 ul 一律收起
+try {
+  $doc0 = [NBLocate]::GetDoc($menu)
+  $uls = $doc0.getElementsByTagName('ul')
+  $un = [int]$uls.length
+  for ($ui = 1; $ui -lt $un; $ui++) {
+    try { $u = $uls.item($ui); $u.setAttribute('show', 'false') } catch { }
+  }
+  $lis = $doc0.getElementsByTagName('li')
+  $ln = [int]$lis.length
+  for ($li2 = 0; $li2 -lt $ln; $li2++) {
+    try {
+      $el = $lis.item($li2)
+      $cc = [string]$el.className
+      if ($cc -match 'open') { $el.className = ($cc -replace '\s*open', '').Trim() }
+    } catch { }
+  }
+} catch { }
 if ($r.w -le 0) {
   for ($round = 0; $round -lt 6; $round++) {
     $doc = [NBLocate]::GetDoc($menu)
