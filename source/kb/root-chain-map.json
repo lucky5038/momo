@@ -1,0 +1,208 @@
+{
+ "version": 1,
+ "chains": [
+  "采购底稿",
+  "采购单",
+  "进货单",
+  "来料检验",
+  "工单",
+  "生产领料",
+  "生产入库",
+  "会计凭证",
+  "应收",
+  "应付"
+ ],
+ "note": "根因→画像环节 显式映射（按\"问题发生在哪张单\"定，chain=null 表示与环节无关、不参与过滤）",
+ "roots": [
+  {
+   "id": "mrp-no-order",
+   "name": "物料需求跑不出订单",
+   "chain": null
+  },
+  {
+   "id": "draft-throw",
+   "name": "采购底稿抛转不出采购单",
+   "chain": "采购底稿"
+  },
+  {
+   "id": "recv-cannot-audit",
+   "name": "进货单审核不了",
+   "chain": "进货单"
+  },
+  {
+   "id": "so-return-audit",
+   "name": "销货退回反审核提示库存不足",
+   "chain": null
+  },
+  {
+   "id": "ap-settle-pick",
+   "name": "费用结算单选不到进货单",
+   "chain": "应付"
+  },
+  {
+   "id": "stock-vs-gl",
+   "name": "库存明细表与总账对不上",
+   "chain": null
+  },
+  {
+   "id": "voucher-template-missing",
+   "name": "凭证抛转不出来：模板里科目没配",
+   "chain": "会计凭证"
+  },
+  {
+   "id": "voucher-amount-missing",
+   "name": "凭证抛转不出来：单据金额或税率取不到",
+   "chain": "会计凭证"
+  },
+  {
+   "id": "voucher-period-closed",
+   "name": "凭证抛转不出来：期间已结账或未开账",
+   "chain": "会计凭证"
+  },
+  {
+   "id": "so-order-unaudited",
+   "name": "销货单取不到订单：订单还没审核",
+   "chain": null
+  },
+  {
+   "id": "so-cust-missing",
+   "name": "销货单取不到订单：客户或商品资料不全",
+   "chain": null
+  },
+  {
+   "id": "so-pick-condition",
+   "name": "销货单取不到订单：取单条件不对",
+   "chain": null
+  },
+  {
+   "id": "inv-po-unaudited",
+   "name": "进货单取不到：采购单还没审核",
+   "chain": "进货单"
+  },
+  {
+   "id": "inv-supplier-missing",
+   "name": "进货单取不到：供应商没维护或已停用",
+   "chain": "进货单"
+  },
+  {
+   "id": "inv-already-picked",
+   "name": "进货单取不到：采购单已经全部取过",
+   "chain": "进货单"
+  },
+  {
+   "id": "draft-price-zero",
+   "name": "采购底稿抛转不出来：明细单价为 0",
+   "chain": "采购底稿"
+  },
+  {
+   "id": "draft-dup",
+   "name": "采购底稿抛转不出来：已经被抛过",
+   "chain": "采购底稿"
+  },
+  {
+   "id": "po-draft-unaudited",
+   "name": "采购单取不到：底稿还没审核",
+   "chain": "采购单"
+  },
+  {
+   "id": "po-draft-picked",
+   "name": "采购单取不到：底稿已被其他采购单取过",
+   "chain": "采购单"
+  },
+  {
+   "id": "invoice-order-closed",
+   "name": "预开发票取不到订单：订单已结案或已开票",
+   "chain": null
+  },
+  {
+   "id": "invoice-tax-missing",
+   "name": "预开发票取不到订单：客户税务资料不全",
+   "chain": null
+  },
+  {
+   "id": "wo-stock-not-posted",
+   "name": "工单在制对不上：领料或入库没入账",
+   "chain": "工单"
+  },
+  {
+   "id": "wo-scrap-missing",
+   "name": "工单在制对不上：报废或退料没录",
+   "chain": "工单"
+  },
+  {
+   "id": "wo-cross-period",
+   "name": "工单在制对不上：跨期未结",
+   "chain": "工单"
+  },
+  {
+   "id": "voucher-vs-doc-diff",
+   "name": "凭证与单据对账不上：凭证没抛全",
+   "chain": "会计凭证"
+  },
+  {
+   "id": "voucher-period-diff",
+   "name": "凭证与单据对账不上：跨期抛转",
+   "chain": "会计凭证"
+  },
+  {
+   "id": "so-voucher-period",
+   "name": "销货单抛转凭证失败：期间或科目问题",
+   "chain": null
+  },
+  {
+   "id": "so-amount-diff",
+   "name": "销货单对账不上：金额或税额差异",
+   "chain": null
+  },
+  {
+   "id": "so-cost-diff",
+   "name": "销货单对账不上：成本差异",
+   "chain": null
+  },
+  {
+   "id": "po-amount-diff",
+   "name": "采购单对账不上：金额差异",
+   "chain": "采购单"
+  },
+  {
+   "id": "po-price-diff",
+   "name": "采购单对账不上：单价与底稿不一致",
+   "chain": "采购单"
+  },
+  {
+   "id": "inv-cost-diff",
+   "name": "进货单对账不上：成本差异",
+   "chain": "进货单"
+  },
+  {
+   "id": "inv-return-diff",
+   "name": "进货单对账不上：退货没冲抵",
+   "chain": "进货单"
+  },
+  {
+   "id": "wo-so-not-audited",
+   "name": "工单取不到：来源订单没审核",
+   "chain": "工单"
+  },
+  {
+   "id": "wo-bom-missing",
+   "name": "工单取不到：BOM 没维护或未审核",
+   "chain": "工单"
+  },
+  {
+   "id": "ap-settle-diff",
+   "name": "应付对账不上：结算与凭证不一致",
+   "chain": "应付"
+  },
+  {
+   "id": "inv-voucher-template",
+   "name": "进货单抛转凭证失败：模板没配",
+   "chain": "进货单"
+  },
+  {
+   "id": "inv-voucher-period",
+   "name": "进货单抛转凭证失败：期间问题",
+   "chain": "进货单"
+  }
+ ]
+}

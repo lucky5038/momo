@@ -3396,6 +3396,24 @@ function loadProfile() {
   return _profCache;
 }
 
+let _rcMapCache = null;
+function loadRootChainMap() {
+  if (_rcMapCache !== null) return _rcMapCache;
+  try {
+    const cands = [path.join(BASE_DIR, 'kb', 'root-chain-map.json'), path.join(__dirname, '..', 'kb', 'root-chain-map.json')];
+    for (let i = 0; i < cands.length; i++) {
+      if (fs.existsSync(cands[i])) { _rcMapCache = JSON.parse(fs.readFileSync(cands[i], 'utf8')); return _rcMapCache; }
+    }
+  } catch (eRcMap) {}
+  _rcMapCache = { roots: [] };
+  return _rcMapCache;
+}
+function chainOfRoot(id) {
+  const m = loadRootChainMap();
+  const hit = (m.roots || []).find(function (x) { return x.id === id; });
+  return hit ? hit.chain : null;
+}
+
 async function handleAsk(req, res) {
   const t0 = Date.now();
   let body = {};
@@ -3545,6 +3563,15 @@ async function handleAsk(req, res) {
       }
       card.next = [card.weCan].concat(card.caveats || []).filter(Boolean)
     .filter(function (x) { return String(x).indexOf('未审核底稿 / 单价为 0') < 0; });
+
+    try {
+      const chOfRoot = chainOfRoot(rootHit.id);
+      const prof2 = loadProfile();
+      const dbgOff = (function () { try { return String((new URL(req.url, 'http://127.0.0.1')).searchParams.get('dbgOff') || ''); } catch (eD) { return ''; } })();
+      const mode = (chOfRoot && prof2 && prof2.chains && prof2.chains[chOfRoot]) ? prof2.chains[chOfRoot].mode : null;
+      const isOff = (mode === '不走') || (dbgOff && chOfRoot === dbgOff);
+      if (chOfRoot && isOff) card.next = (card.next || []).concat(['这家客户不走「' + chOfRoot + '」环节，上面这条原因可能不适用']);
+    } catch (eChain) {}
       card.ok = true;
       card.question = q;
       card.elapsedMs = Date.now() - t0;
