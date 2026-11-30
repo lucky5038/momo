@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { api, type AskKbEntry, type AskResponse } from '../api/client'
 import type { Meta, ColInfo } from '../api/crossfill'
 import { errorMessage } from '../lib/error'
+import { toast } from '../lib/toast'
 import ImageZoom from '../components/ImageZoom.vue'
 
 const q = ref('')
@@ -28,6 +29,8 @@ const guideList = computed(() => {
     return { text, code, name }
   })
 })
+const opening = ref(false)
+const openUrl = ref('')
 const shooting = ref(false)
 const shotMsg = ref('')
 const shotUrl = ref('')
@@ -57,6 +60,24 @@ const markCode = ref('')
 const markUrl = ref('')
 const markFull = ref('')
 const markMsg = ref('')
+
+async function openMenuDoc(code: string, name = '') {
+  if (!code) return
+  opening.value = true
+  try {
+    const r = await api.uiOpen(code, name)
+    if (r && r.ok) {
+      openUrl.value = r.url || ''
+      toast('已经在易助里打开了', 'ok')
+    } else {
+      toast((r && r.error) || '打不开，可能没装易助或单据名对不上', 'warn')
+    }
+  } catch (e) {
+    toast(errorMessage(e), 'err')
+  } finally {
+    opening.value = false
+  }
+}
 
 async function markMenu(code: string, name = '') {
   locating.value = true
@@ -170,6 +191,7 @@ const samples = ref<{ label: string; text: string }[]>([])
 
 /** 题库答案里去掉「A、」这种选项前缀，直接给内容 */
 const stripPrefix = (s: string) => s.replace(/^[A-D]、\s*/, '').trim()
+const expanded = ref(-1)
 /** 答案统一按条目列：字号、字重全部一致，不再区分"大答案 / 小答案" */
 async function pickSamples() {
   const take = <T,>(arr: T[], n: number) => {
@@ -302,16 +324,40 @@ function reset() {
           <p class="strong">{{ res.summary }}</p>
         </div>
 
-        <div v-if="res.kind === 'kb' && res.entries?.length" class="kbList">
-          <div v-for="(e, i) in res.entries" :key="i" class="card">
-            <ul class="kansBig">
-              <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
-            </ul>
-            <p v-if="e.alt?.length" class="kalt">
-              <span class="kalt-t">其他记录</span>
-              <span v-for="(x, j) in e.alt" :key="j" class="kalt-i">{{ x }}</span>
-            </p>
-            <p v-if="e.note" class="ksrc"><span class="ktag">{{ e.note }}</span></p>
+        <div v-if="res.kind === 'kb' && res.entries?.length" class="kblist">
+          <p class="kbhint">按可能性排的，点一条看完整做法：</p>
+          <div
+            v-for="(e, i) in res.entries"
+            :key="i"
+            class="kbrow"
+            :class="{ on: expanded === i }"
+          >
+            <div class="kbhead" @click="expanded = expanded === i ? -1 : i">
+              <span class="kbi">{{ i + 1 }}</span>
+              <div class="kbmain">
+                <p class="kbt">{{ e.title || e.question }}</p>
+                <p class="kbs">{{ e.summary }}</p>
+              </div>
+              <span v-if="e.doc" class="kbdoc">{{ e.doc }}</span>
+              <span class="kbchev">{{ expanded === i ? '收起' : '展开' }}</span>
+            </div>
+            <div v-if="expanded === i" class="kbbody">
+              <ul class="kansBig">
+                <li v-for="(a, j) in e.answer" :key="j">{{ stripPrefix(a) }}</li>
+              </ul>
+              <p v-if="e.alt?.length" class="kalt">
+                <span class="kalt-t">其他记录</span>
+                <span v-for="(x, j) in e.alt" :key="j" class="kalt-i">{{ x }}</span>
+              </p>
+              <div class="kbacts">
+                <button class="btn sm" @click="markMenu(e.docCode || '', e.doc || '')">在易助里标出来</button>
+                <button v-if="e.docCode" class="btn sm ghost" @click="openMenuDoc(e.docCode || '', e.doc || '')">打开这张单</button>
+                <span v-if="e.note" class="ktag">{{ e.note }}</span>
+              </div>
+              <div v-if="expanded === i && openUrl" class="markshot">
+                <ImageZoom :src="openUrl" alt="已在易助里打开" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -449,6 +495,101 @@ function reset() {
 </template>
 
 <style scoped>
+.kblist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kbhint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.kbrow {
+  background: var(--paper-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.kbrow.on {
+  border-color: var(--seal-line);
+  box-shadow: 0 2px 10px rgba(168, 50, 45, 0.06);
+}
+.kbhead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  cursor: pointer;
+}
+.kbhead:hover {
+  background: var(--paper-3);
+}
+.kbi {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--seal-soft);
+  color: var(--seal);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  margin-top: 2px;
+}
+.kbmain {
+  flex: 1;
+  min-width: 0;
+}
+.kbt {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kbs {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kbdoc {
+  flex: none;
+  font-size: 11px;
+  color: var(--seal);
+  background: var(--seal-soft);
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-top: 1px;
+}
+.kbchev {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 3px;
+}
+.kbbody {
+  border-top: 1px dashed var(--line-soft);
+  padding: 11px 13px 13px;
+}
+.kbacts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
 .kalt {
   margin: 6px 0 0;
   display: flex;

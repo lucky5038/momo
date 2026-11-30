@@ -2340,6 +2340,43 @@ function kbAnchors(q) {
   return hit.slice(0, 3);
 }
 
+function kbTitle(q) {
+  let t = String(q || '').replace(/\s+/g, ' ').replace(/[？?]+$/, '').trim();
+  if (t.length > 60) t = t.slice(0, 60) + '…';
+  return t;
+}
+
+function kbSummary(answer) {
+  const arr = Array.isArray(answer) ? answer : [String(answer || '')];
+  for (const a of arr) {
+    let t = String(a || '').replace(/^[①-⑳\d.、)\s\-*]+/, '').trim();
+    if (t) return t.length > 56 ? t.slice(0, 56) + '…' : t;
+  }
+  return '';
+}
+
+/** 从条目里认出属于哪个单据（用于清单上的标签 + 打开/标菜单按钮） */
+let kbMenuNames = null;
+function kbDocOf(d) {
+  const txt = String(d.question || '') + ' ' + (Array.isArray(d.answer) ? d.answer.join(' ') : String(d.answer || ''));
+  const hit = findDocMention(txt);
+  if (hit) {
+    const items = loadMenu();
+    const it = items.find(function (x) { return x.name === hit.name; });
+    return { name: hit.name, code: (it && it.code) || '' };
+  }
+  // 兜底：从菜单快照里按名字找（长名优先，避免「进货」命中「进货单明细表」）
+  if (!kbMenuNames) {
+    kbMenuNames = loadMenu()
+      .filter(function (x) { return x.code && x.name && x.name.length >= 3 && x.name.length <= 10; })
+      .sort(function (a, b) { return b.name.length - a.name.length; });
+  }
+  for (const it of kbMenuNames) {
+    if (txt.indexOf(it.name) >= 0) return { name: it.name, code: it.code };
+  }
+  return null;
+}
+
 function askKb(q, limit) {
   const kb = loadKb();
   if (!kb.docs.length) return [];
@@ -2393,8 +2430,23 @@ function askKb(q, limit) {
     const key = s.doc.question.slice(0, 30);
     if (used.has(key)) continue;
     used.add(key);
-    out.push({ kind: s.doc.kind, question: s.doc.question, questionRaw: s.doc.questionRaw, answer: s.doc.answer, alt: s.doc.alt || [], negative: s.doc.negative, source: s.doc.source, note: s.doc.note, score: Math.round(s.score * 100) / 100 });
-    if (out.length >= (limit || 3)) break;
+    const docInfo = kbDocOf(s.doc);
+    out.push({
+      kind: s.doc.kind,
+      question: s.doc.question,
+      title: kbTitle(s.doc.question),
+      summary: kbSummary(s.doc.answer),
+      doc: docInfo ? docInfo.name : '',
+      docCode: docInfo ? docInfo.code : '',
+      questionRaw: s.doc.questionRaw,
+      answer: s.doc.answer,
+      alt: s.doc.alt || [],
+      negative: s.doc.negative,
+      source: s.doc.source,
+      note: s.doc.note,
+      score: Math.round(s.score * 100) / 100
+    });
+    if (out.length >= (limit || 5)) break;
   }
   return out;
 }
@@ -3105,7 +3157,7 @@ async function handleAsk(req, res) {
     return sendJSON(res, 200, guideOut);
   }
   // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
-  let kbHits = askKb(q, 1);
+  let kbHits = askKb(q, 5);
   const qDoc = findDocMention(q);
   if (qDoc && kbHits.length) {
     kbHits = kbHits.filter(function (h) {

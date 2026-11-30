@@ -282,6 +282,13 @@ export interface AskCheck {
 export interface AskKbEntry {
   kind?: string
   options?: string[]
+  /** 客户原话（清单标题） */
+  title?: string
+  /** 一句解法摘要 */
+  summary?: string
+  /** 识别的单据名 / 程序代号 */
+  doc?: string
+  docCode?: string
   question: string
   questionRaw?: string
   answer: string[]
