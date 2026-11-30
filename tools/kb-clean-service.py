@@ -36,6 +36,84 @@ JUNK = re.compile(
     r'|见(图|附件|截图)[。.\s]*|同上[。.\s]*|-+[。.\s]*)$'
 )
 
+# 二级：短答案里的过程话（"王先生已明白。" 这类带人名的整条 JUNK 正则抓不到）
+JUNK_SHORT = re.compile(
+    r'(已明白|明白了|已知晓|已知悉|已确认|已通知|已答复|已回复|已处理|已解决|已修改|已调整'
+    r'|已远程|已电话|已QQ|已微信|已邮件|ok|OK|ＯＫ|好的|收到|谢谢|可以了|正常了'
+    r'|转顾问|联系顾问|请顾问|找顾问|客户自己|用户自己|自己操作|自己改)'
+)
+
+
+TAIL_JUNK = re.compile(
+    r'[\s，,;；]*(?:[\u4e00-\u9fa5]{0,3}(?:先生|小姐|女士|经理|会计|主管))?'
+    r'(?:客户|用户|对方)?(?:已?明白|明白了|已知晓|已确认|已答复|已回复|已处理|已解决|已跟客户确认)'
+    r'[。.！!？?\s]*$'
+)
+MID_JUNK = re.compile(
+    r'\s*[，,;；！!。]\s*(?:[\u4e00-\u9fa5]{0,3}(?:先生|小姐|女士|经理|会计|主管))?'
+    r'(?:客户|用户|对方)?(?:已?明白|明白了|已知晓|已确认|已答复|已回复|已处理|已解决)'
+    r'(?=[\s\d、]|[，,;；。.！!]|[)）]|[并且]|$)'
+)
+
+
+PAREN_JUNK = re.compile(
+    r'[（(]\s*(?:客户|用户|对方)?\s*(?:已?明白|已知晓|已确认)\s*(?:操作)?(?:流程)?\s*[)）]'
+)
+TAIL_FLOW = re.compile(
+    r'[\s，,;；]*(?:客户|用户|对方)?(?:已?明白)(?:了)?(?:原因|情况|操作|操作流程|流程)?[。.！!？?\s]*$'
+)
+
+
+SEG_RE = re.compile(r'(?=(?<![\d])[1-9]\s*[、.．]\s*)')
+
+
+def split_segments(text: str):
+    parts = [x for x in SEG_RE.split(text) if x.strip()]
+    return parts if len(parts) >= 2 else [text]
+
+
+def scrub(text: str) -> str:
+    s = (text or '').strip()
+    for _ in range(3):
+        s2 = TAIL_JUNK.sub('', s).strip()
+        if s2 == s:
+            break
+        s = s2
+    s = PAREN_JUNK.sub('', s)
+    for _ in range(3):
+        s2 = TAIL_FLOW.sub('', s).strip()
+        if s2 == s:
+            break
+        s = s2
+    s = MID_JUNK.sub('；', s)
+    s = re.sub(r'；{2,}', '；', s)
+    s = s.replace('；。', '。').replace('；，', '，').replace('；、', '、')
+    s = s.strip('；').strip()
+    # 多问题合并成一条时，按 1、2、 切段逐段清理，丢掉纯过程段
+    if len(s) >= 40:
+        segs = []
+        for seg in split_segments(s):
+            seg = TAIL_JUNK.sub('', seg).strip()
+            seg = PAREN_JUNK.sub('', seg).strip()
+            if not seg or is_junk_answer(seg):
+                continue
+            segs.append(seg)
+        if segs:
+            s = ' '.join(segs).strip()
+    return s
+
+
+def is_junk_answer(text: str) -> bool:
+    s = (text or '').strip()
+    if not s:
+        return True
+    if JUNK.match(s if s.endswith('。') else s + '。'):
+        return True
+    if len(s) <= 14 and JUNK_SHORT.search(s):
+        return True
+    return False
+
+
 PUNCT = re.compile(r'[\s，。！？、；：“”‘’（）()\[\]【】<>《》?？!！~·…—\-,\.:;"]+')
 
 
@@ -77,8 +155,9 @@ def main():
         if not q or not a:
             dropped_empty += 1
             continue
-        body = ' '.join(a)
-        if JUNK.match(body):
+        a = [scrub(x) for x in a]
+        a = [x for x in a if x and len(x) >= 6 and not is_junk_answer(x)]
+        if not a:
             dropped_junk += 1
             continue
         e['q'] = canon(q)
@@ -97,14 +176,30 @@ def main():
         if len(g) > 1:
             extra = []
             for o in g[1:]:
-                t = ' '.join(o['a'])
+                t = scrub(' '.join(o['a']))
+                if not t or is_junk_answer(t):
+                    continue
                 if t not in ' '.join(best['a']) and t not in extra and len(extra) < 2:
                     extra.append(t)
+            best.pop('alt', None)
             if extra:
                 best['alt'] = extra
                 alt_used += 1
             best['merged'] = len(g)
         merged.append(best)
+
+    # 最终一遍：所有条目的 alt 统一清洗（防源文件里遗留的旧 alt）
+    for e in merged:
+        if 'alt' in e:
+            cleaned = []
+            for x in (e.get('alt') or []):
+                y = scrub(x)
+                if y and not is_junk_answer(y) and y not in cleaned:
+                    cleaned.append(y)
+            if cleaned:
+                e['alt'] = cleaned[:2]
+            else:
+                e.pop('alt', None)
 
     merged.sort(key=lambda e: qkey(e['q']))
     out = {

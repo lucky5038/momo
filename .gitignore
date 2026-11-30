@@ -1,4 +1,4 @@
-# 依赖
+﻿# 依赖
 node_modules/
 source/node_modules/
 tools/eb/node_modules/
@@ -34,3 +34,5 @@ source/cleaning/
 tools/*.csv
 # 售后问题单原始导出（数据源，不进库）
 售后问题单*.xls
+__pycache__/
+*.pyc
