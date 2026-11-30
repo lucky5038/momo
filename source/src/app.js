@@ -2446,7 +2446,7 @@ function askKb(q, limit) {
       note: s.doc.note,
       score: Math.round(s.score * 100) / 100
     });
-    if (out.length >= (limit || 5)) break;
+    if (Number.isFinite(limit) && limit > 0 && out.length >= limit) break;
   }
   return out;
 }
@@ -3157,7 +3157,7 @@ async function handleAsk(req, res) {
     return sendJSON(res, 200, guideOut);
   }
   // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
-  let kbHits = askKb(q, 5);
+  let kbHits = askKb(q);
   const qDoc = findDocMention(q);
   if (qDoc && kbHits.length) {
     kbHits = kbHits.filter(function (h) {

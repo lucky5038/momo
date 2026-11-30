@@ -5,6 +5,9 @@ const path = require('path');
 const os = require('os');
 const { execFileSync } = require('child_process');
 
+// 工具栏按钮识别：靠悬停读 tooltip 文字 → 坐标，脚本单独放文件，避免模板字符串套娃
+const BUTTONS_PS = fs.readFileSync(path.join(__dirname, 'ps', 'buttons.ps1'), 'utf8');
+
 const SHOT_PS = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -394,6 +397,9 @@ function Get-Folders($lf) {
   return $out
 }
 $r = Get-RectOf $leaf
+# 记录我们动过的菜单节点，定位完成后原样恢复，避免"点采购管理销售管理也展开"
+$nbTouched = New-Object System.Collections.ArrayList
+$nbTouchedLi = New-Object System.Collections.ArrayList
 if ($r.w -le 0) {
   for ($round = 0; $round -lt 6; $round++) {
     $doc = [NBLocate]::GetDoc($menu)
@@ -405,6 +411,15 @@ if ($r.w -le 0) {
     if ($folders.Count -eq 0) { break }
 
     foreach ($f in $folders) {
+      if (-not $nbTouchedLi.Contains($f.li)) {
+        [void]$nbTouchedLi.Add($f.li)
+        [void]$nbTouched.Add([pscustomobject]@{
+          li = $f.li; ul = $f.ul
+          cls = [string]$f.li.className
+          show = [string]$f.ul.getAttribute('show')
+          disp = [string]$f.ul.style.display
+        })
+      }
       try { $f.ul.setAttribute('show', 'true') } catch { }
       try { $f.ul.style.display = 'block' } catch { }
       $pc = ''; try { $pc = [string]$f.li.className } catch { }
@@ -418,20 +433,35 @@ if ($r.w -le 0) {
     [void][NBLocate]::SetForegroundWindow($main)
     Start-Sleep -Milliseconds 150
     $clicked = $false
+    # 优先用元素 click()（不移动真实鼠标、不会点到别的菜单）；失败才退回坐标点击
     foreach ($f in $folders) {
       $fc = ''; try { $fc = [string]$f.li.className } catch { }
       if ($fc.Contains('open')) { continue }
-      $fr = Get-RectOf $f.li
-      if ($fr.w -le 0) { continue }
-      $mx = $w2.Left + $fr.l + 24
-      $my = $w2.Top + $fr.t + ($fr.h / 2)
-      [void][NBLocate]::SetCursorPos([int]$mx, [int]$my)
-      Start-Sleep -Milliseconds 120
-      [NBLocate]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
-      [NBLocate]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-      $clicked = $true
-      Start-Sleep -Milliseconds 700
-      break
+      try {
+        $f.li.click()
+        $clicked = $true
+        Start-Sleep -Milliseconds 700
+        break
+      } catch { }
+    }
+    if (-not $clicked) {
+      [void][NBLocate]::SetForegroundWindow($main)
+      Start-Sleep -Milliseconds 150
+      foreach ($f in $folders) {
+        $fc = ''; try { $fc = [string]$f.li.className } catch { }
+        if ($fc.Contains('open')) { continue }
+        $fr = Get-RectOf $f.li
+        if ($fr.w -le 0) { continue }
+        $mx = $w2.Left + $fr.l + 24
+        $my = $w2.Top + $fr.t + ($fr.h / 2)
+        [void][NBLocate]::SetCursorPos([int]$mx, [int]$my)
+        Start-Sleep -Milliseconds 120
+        [NBLocate]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+        [NBLocate]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+        $clicked = $true
+        Start-Sleep -Milliseconds 700
+        break
+      }
     }
     if (-not $clicked) { break }
     $doc = [NBLocate]::GetDoc($menu)
@@ -595,6 +625,13 @@ $zg.Dispose()
 $zb.Save($env:NB_UI_ZOOM, [System.Drawing.Imaging.ImageFormat]::Png)
 $zb.Dispose()
 $bmp.Dispose()
+foreach ($nbT in $nbTouched) {
+  try {
+    if ($nbT.show) { $nbT.ul.setAttribute('show', $nbT.show) } else { $nbT.ul.removeAttribute('show') }
+  } catch { }
+  try { $nbT.ul.style.display = $nbT.disp } catch { }
+  try { $nbT.li.className = $nbT.cls } catch { }
+}
 $name = [string]$leaf.innerText
 [pscustomobject]@{
   ok = $true
@@ -635,6 +672,65 @@ module.exports = function createUi({ runPS, baseDir }) {
       url: '/api/ui/shot.png?t=' + Date.now(),
       file: shotFile,
     };
+  }
+
+  const btnCacheDir = path.join(baseDir, 'kb', 'buttons');
+  const btnCacheFile = (label) =>
+    path.join(btnCacheDir, String(label || '').replace(/[\\/:*?"<>|]/g, '_') + '.json');
+
+  /** 悬停识别单据工具栏按钮（tooltip 文字 → 坐标），结果缓存到 kb/buttons */
+  async function buttons(label, refresh) {
+    const file = btnCacheFile(label);
+    if (!refresh && fs.existsSync(file)) {
+      try {
+        const cached = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (cached && cached.ok && Array.isArray(cached.buttons)) return { ...cached, cached: true };
+      } catch (_) {}
+    }
+    const script =
+      '$env:NB_UI_LABEL = ' + "'" + String(label || '').replace(/'/g, "''") + "'\n" + BUTTONS_PS;
+    const r = await runPS(script, 150000);
+    const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
+    let info = {};
+    try {
+      info = JSON.parse(line);
+    } catch (_) {
+      info = { ok: false, error: line || r.stderr || '识别按钮失败' };
+    }
+    if (info.ok) {
+      try {
+        fs.mkdirSync(btnCacheDir, { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(info));
+      } catch (_) {}
+    }
+    return info;
+  }
+
+  /** 点单据工具栏按钮：先查缓存，命中 tooltip 再点 */
+  async function clickButton(label, want) {
+    const table = await buttons(label, false);
+    if (!table.ok) return table;
+    const hit = (table.buttons || []).find((b) => String(b.hint || '').indexOf(want) >= 0);
+    if (!hit) {
+      return {
+        ok: false,
+        error: '工具栏里没找到「' + want + '」',
+        hints: (table.buttons || []).map((b) => b.hint),
+      };
+    }
+    const script =
+      '$env:NB_UI_LABEL = ' + "'" + String(label || '').replace(/'/g, "''") + "'\n" +
+      '$env:NB_UI_BTN_MODE = \'click\'\n' +
+      '$env:NB_UI_BTN = ' + "'" + String(hit.hint).replace(/'/g, "''") + "'\n" +
+      '$env:NB_UI_BTN_X = ' + "'" + String(hit.x) + "'\n" +
+      '$env:NB_UI_BTN_Y = ' + "'" + String(hit.y) + "'\n" + BUTTONS_PS;
+    const r = await runPS(script, 60000);
+    const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
+    try {
+      return JSON.parse(line);
+    } catch (_) {
+      return { ok: false, error: line || r.stderr || '点按钮失败' };
+    }
   }
 
   const locateFile = path.join(shotDir, 'tpa-locate.png');
@@ -759,6 +855,17 @@ module.exports = function createUi({ runPS, baseDir }) {
         const buf = fs.readFileSync(fieldsFile);
         res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
         return res.end(buf);
+      }
+      if (u.pathname.endsWith('/buttons')) {
+        const label = u.searchParams.get('label') || u.searchParams.get('doc') || '';
+        const out = await buttons(label, u.searchParams.get('refresh') === '1');
+        return sendJSON(res, 200, out);
+      }
+      if (u.pathname.endsWith('/click')) {
+        const label = u.searchParams.get('label') || u.searchParams.get('doc') || '';
+        const want = u.searchParams.get('btn') || u.searchParams.get('name') || '';
+        const out = await clickButton(label, want);
+        return sendJSON(res, 200, out);
       }
       if (u.pathname.endsWith('/open')) {
         const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '', 'open');
@@ -950,5 +1057,5 @@ module.exports = function createUi({ runPS, baseDir }) {
     return { ok: true, label: want, matched, count: dinfo.count, url: '/api/ui/field.png?t=' + Date.now() };
   }
 
-  return { handle, capture, locate, fields, fieldMark, dfmFields, shotFile, locateFile, zoomFile, fieldsFile, fieldFile };
+  return { handle, capture, locate, fields, fieldMark, dfmFields, buttons, clickButton, shotFile, locateFile, zoomFile, fieldsFile, fieldFile };
 };

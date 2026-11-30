@@ -72,10 +72,20 @@ def split_segments(text: str):
     return parts if len(parts) >= 2 else [text]
 
 
+TAIL_REMOTE = re.compile(
+    r'[\s，,;；]*(?:已)?远程(?:电话|协助|支持|视频|登录)?(?:指导|协助|处理|调整|演示|查看|确认|操作)[^。]{0,40}[。.！!？?\s]*$'
+)
+
+
 def scrub(text: str) -> str:
     s = (text or '').strip()
     for _ in range(3):
         s2 = TAIL_JUNK.sub('', s).strip()
+        if s2 == s:
+            break
+        s = s2
+    for _ in range(3):
+        s2 = TAIL_REMOTE.sub('', s).strip()
         if s2 == s:
             break
         s = s2
