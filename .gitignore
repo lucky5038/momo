@@ -36,3 +36,5 @@ tools/*.csv
 售后问题单*.xls
 __pycache__/
 *.pyc
+# 语义检索试验目录（含模型与 node_modules，不入库）
+pilot-embed/

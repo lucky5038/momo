@@ -59,6 +59,7 @@ const fieldDict = require('./field-dict');
 const { createCleaningService, MASTER_TABLES } = require('./cleaning');
 const createImpl = require('./impl');
 const createUi = require('./ui');
+const embed = require('./embed');
 const CLEANING_TEMPLATES_DIR = process.env.NB_CLEANING_TEMPLATES_DIR || path.join(BASE_DIR, 'cleaning', 'templates');
 const cleaningService = createCleaningService(BASE_DIR, { templatesDir: CLEANING_TEMPLATES_DIR });
 
@@ -379,6 +380,14 @@ function menuPath(code) {
 }
 // 界面取证（L1）：截当前易助窗口，给诊断结论配证据
 const UI = createUi({ runPS, baseDir: BASE_DIR });
+
+// 语义索引：后台建/读，失败不影响主流程（askKb 会退回纯字面匹配）
+setTimeout(function () {
+  try {
+    const kb = loadKb();
+    embed.prepare(kb.docs, BASE_DIR, function (m) { console.log(m); });
+  } catch (e) { console.log('[embed] skip: ' + e.message); }
+}, 3000);
 
 function backupPathNow(cfg) {
   const ts = new Date().toISOString().replace(/[:.]/g, '_');
@@ -2377,7 +2386,7 @@ function kbDocOf(d) {
   return null;
 }
 
-function askKb(q, limit) {
+function askKb(q, limit, vec) {
   const kb = loadKb();
   if (!kb.docs.length) return [];
   if (!kb.idx) kb.idx = kbBuildIndex(kb.docs);
@@ -2392,14 +2401,22 @@ function askKb(q, limit) {
   });
   if (!cand.size) return [];
   const anchors = kbAnchors(q);
+  // 语义召回补位：bigram 匹配不上的问法（客户用词与库内写法不同）靠向量救回来
+  if (vec && vec.size) {
+    vec.forEach(function (cos, id) {
+      if (cos >= 0.68) cand.add(id);
+    });
+  }
   const scored = [];
   cand.forEach(function (id) {
     const d = kb.docs[id];
     let hit = 0;
     for (let i = 0; i < d.bg.length; i++) if (qSet.has(d.bg[i])) hit += 1;
-    if (hit < 3) return;
-    const coverage = hit / qSet.size;
-    if (coverage < 0.5) return;
+    const coverage = qSet.size ? hit / qSet.size : 0;
+    const bmOk = hit >= 3 && coverage >= 0.5;
+    const cos = vec ? (vec.get(id) || 0) : 0;
+    // 要么字面够像，要么语义够像；都没有就不进候选
+    if (!bmOk && cos < 0.68) return;
     const dice = (2 * hit) / (qSet.size + d.bg.length);
     // 答案侧只作辅助（命中答案里的词说明方向对，但权重低）
     let hitA = 0;
@@ -2408,7 +2425,9 @@ function askKb(q, limit) {
     // 长度归一：长答案天然吃亏，用 1/(1+log(1+len/200)) 折中
     const lenNorm = 1 / (1 + Math.log(1 + (d.ansLen || 0) / 200));
     const srcW = d.kind === 'exam' ? 1 : d.kind === 'reference' ? 0.9 : 0.98;
-    let score = (0.7 * coverage + 0.3 * dice) * lenNorm * srcW + 0.08 * Math.min(1, aRatio);
+    let bm = (0.7 * coverage + 0.3 * dice) * lenNorm * srcW + 0.08 * Math.min(1, aRatio);
+    // 语义救回来的条目：余弦占六成，字面占四成（字面 0 也能靠语义站住）
+    let score = cos >= 0.68 ? 0.6 * cos + 0.4 * bm : bm;
     // 问句里有明确实体（单据/模块），命中条目必须也提到它
     if (anchors.length) {
       const txt = String(d.question || '') + ' ' + (Array.isArray(d.answer) ? d.answer.join(' ') : String(d.answer || ''));
@@ -2416,7 +2435,7 @@ function askKb(q, limit) {
       if (!hasAnchor) return;
       score += 0.03;
     }
-    if (score >= 0.42) scored.push({ doc: d, score: score });
+    if (score >= 0.42) scored.push({ doc: d, score: score, cos: cos });
   });
   scored.sort(function (a, b) {
     return b.score - a.score;
@@ -2444,7 +2463,8 @@ function askKb(q, limit) {
       negative: s.doc.negative,
       source: s.doc.source,
       note: s.doc.note,
-      score: Math.round(s.score * 100) / 100
+      score: Math.round(s.score * 100) / 100,
+      cos: Math.round((s.cos || 0) * 1000) / 1000
     });
     if (Number.isFinite(limit) && limit > 0 && out.length >= limit) break;
   }
@@ -2691,12 +2711,40 @@ function askDocIntro(q) {
   };
 }
 
+// 已知字段名集合（来自 DFM 缓存）：用来判断「计件工资怎么录入」这种
+// 没有提单据、头部也不是字段名的问题，别误判成「某个字段在哪填」
+let kbLabelCache = null;
+function fieldLabelSet() {
+  if (kbLabelCache) return kbLabelCache;
+  const set = new Set();
+  const BAD = ['速查', '结束', '用户自定义', '打印', '取单'];
+  try {
+    const dirs = [path.join(BASE_DIR, 'kb', 'forms'), path.join(__dirname, '..', 'kb', 'forms')];
+    for (const dir of dirs) {
+      if (!fs.existsSync(dir)) continue;
+      for (const f of fs.readdirSync(dir)) {
+        if (!f.endsWith('.json')) continue;
+        let j = null;
+        try { j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (_) { continue; }
+        const arr = Array.isArray(j) ? j : (j.fields || []);
+        for (const it of arr) {
+          const lb = String((it && it.label) || '').trim();
+          if (lb && lb.length <= 8 && BAD.indexOf(lb) < 0) set.add(lb);
+        }
+      }
+    }
+  } catch (_) { /* ignore */ }
+  kbLabelCache = set;
+  return set;
+}
+
 async function askFieldWhere(q) {
   const FILL_RE = /(怎么填|怎么录|怎么输入|怎么维护|在哪填|在哪录|在哪输入|在哪维护|在哪里填|在哪儿填|在哪里录|在哪儿录)/;
   const idx = q.search(FILL_RE);
   if (idx <= 0) return null;
   const head = q.slice(0, idx).replace(/[，,。？?\s]+$/, '');
   const docs = askFieldWherePickDocs(q);
+  if (!docs.length && !fieldLabelSet().has(head)) return null;
   let label = head;
   for (const d of docs) {
     if (label.indexOf(String(d.name)) >= 0) {
@@ -3157,13 +3205,31 @@ async function handleAsk(req, res) {
     return sendJSON(res, 200, guideOut);
   }
   // 先看是不是我们真能查的诊断问题：能查就以实时诊断为主，知识库条目只作补充
-  let kbHits = askKb(q);
+  let vecScores = null;
+  try {
+    if (embed.status().ready) vecScores = await embed.scoreMap(q, 120);
+  } catch (_) { /* 向量不可用就只走字面 */ }
+  let kbHits = [];
+  let kbErr = '';
+  try {
+    kbHits = askKb(q, 0, vecScores);
+  } catch (e) {
+    kbErr = String(e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e);
+  }
+  if (String(req.url || '').indexOf('dbg=1') >= 0) {
+    return sendJSON(res, 200, {
+      ok: true, kind: 'dbg', question: q,
+      dbg: { hits: kbHits.length, vecReady: embed.status().ready, vecSize: vecScores ? vecScores.size : null, err: kbErr }
+    });
+  }
   const qDoc = findDocMention(q);
   if (qDoc && kbHits.length) {
-    kbHits = kbHits.filter(function (h) {
+    const filtered = kbHits.filter(function (h) {
       const txt = String(h.question || '') + ' ' + (Array.isArray(h.answer) ? h.answer.join(' ') : String(h.answer || ''));
       return txt.indexOf(qDoc.name) >= 0;
     });
+    // 过滤后为空说明这个单据名不是真约束（问句里顺带提到），别把结果清空
+    if (filtered.length) kbHits = filtered;
   }
   const hitFirst = ASK_INTENTS.find(function (it) {
     return it.keywords.some(function (k) { return q.indexOf(k) >= 0; });

@@ -1,6 +1,13 @@
 appId: com.nb.assistant
 productName: N-B助手
 asar: true
+# 语义检索：onnx 模型 + onnxruntime 原生库 + transformers 的 ESM 入口
+# 必须解包，否则 Node 的 ESM loader 读不了 asar 里的 .mjs，原生库也加载不了
+asarUnpack:
+  - "models/**"
+  - "node_modules/@huggingface/**"
+  - "node_modules/onnxruntime-node/**"
+  - "node_modules/onnxruntime-common/**"
 compression: normal
 
 directories:
@@ -14,6 +21,7 @@ files:
   - src/**/*
   - renderer/dist/**/*
   - kb/**/*
+  - models/**/*
 
 win:
   icon: build/icon.ico
