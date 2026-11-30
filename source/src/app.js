@@ -3244,6 +3244,7 @@ async function handleRootById(req, res) {
   const r = (roots || []).find(function (x) { return x.id === id; });
   if (!r) return sendJSON(res, 404, { ok: false, error: '没有这条根因：' + id });
   const card = rootCard(r);
+  if (r.where && r.where.length) card.where = r.where;
   card.ok = true; card.kind = 'root'; card.question = ''; card.elapsedMs = 0;
   sendJSON(res, 200, card);
 }
@@ -3257,14 +3258,18 @@ async function checkDraftRows() {
     const un = await p.request().query(
       "SELECT TOP 6 HCA001 AS no FROM DCSHCA WHERE ISNULL(HCA904,'')='' AND HCA001 LIKE '2%' ORDER BY HCA001 DESC");
     if (un.recordset.length) {
-      out.push({ label: '还没审核的采购底稿', rows: un.recordset.map(function (r) { return r.no; }) });
+      out.push({ label: '还没审核的采购底稿', title: '还没审核的采购底稿',
+        detail: '没审核的底稿不会出现在采购单的抛转列表里',
+        rows: un.recordset.map(function (r) { return r.no; }) });
     }
     const z = await p.request().query(
       "SELECT TOP 6 B.HCB001 AS no, B.HCB003 AS item FROM DCSHCB B " +
       "JOIN DCSHCA A ON A.HCA001 = B.HCB001 " +
       "WHERE ISNULL(A.HCA904,'')='' AND ISNULL(B.HCB016,0) = 0 ORDER BY B.HCB001 DESC");
     if (z.recordset.length) {
-      out.push({ label: '单价还是 0 的明细', rows: z.recordset.map(function (r) { return r.no + ' / ' + (r.item || ''); }) });
+      out.push({ label: '单价还是 0 的明细', title: '单价还是 0 的明细',
+        detail: '抛转要取采购单价，没有价格的行会被拦下',
+        rows: z.recordset.map(function (r) { return r.no + ' / ' + (r.item || ''); }) });
     }
   } catch (e) { /* 查不到就不显示，不影响卡片 */ }
   return out;
@@ -3484,7 +3489,8 @@ async function handleAsk(req, res) {
     if (rootHit) {
       const card = rootCard(rootHit);
   if (rootHit && rootHit.where && rootHit.where.length) card.where = rootHit.where;
-  card.next = (card.next || []).map(function (x) { return (x && typeof x === 'object') ? (x.label || x.text || '') : String(x); }).filter(Boolean);
+  card.next = (card.next || []).map(function (x) { return (x && typeof x === 'object') ? (x.label || x.text || '') : String(x); })
+    .filter(function (x) { return x && x.indexOf('未审核底稿 / 单价为 0') < 0; });
   card.caveats = (card.caveats || []).map(function (x) { return (x && typeof x === 'object') ? (x.label || x.text || '') : String(x); }).filter(Boolean);
   if (rootHit && /^draft/.test(String(rootHit.id || ''))) {
     try { const rows = await checkDraftRows(); if (rows.length) card.checks = rows; } catch (e2) {}
@@ -3537,7 +3543,8 @@ async function handleAsk(req, res) {
           } catch (eLive) { card.checkSummary = '实时检查这次没跑通，先按下面步骤自查'; }
         }
       }
-      card.next = [card.weCan].concat(card.caveats || []).filter(Boolean);
+      card.next = [card.weCan].concat(card.caveats || []).filter(Boolean)
+    .filter(function (x) { return String(x).indexOf('未审核底稿 / 单价为 0') < 0; });
       card.ok = true;
       card.question = q;
       card.elapsedMs = Date.now() - t0;
