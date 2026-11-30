@@ -2504,7 +2504,7 @@ function handleKbQuestions(req, res) {
 
 async function askDraftThrow(p) {
   const checks = [];
-  const pend = await readOnlyQuery(p, "SELECT TOP 10 HCA001 AS no, CONVERT(varchar(10), HCA003, 112) AS d FROM DCSHCA WHERE HCA905 = 0 ORDER BY HCA003 DESC");
+  const pend = await readOnlyQuery(p, "SELECT TOP 10 HCA001 AS no, CONVERT(varchar(10), HCA003, 112) AS d FROM DCSHCA WHERE ISNULL(HCA904,'') = '' ORDER BY HCA003 DESC");
   if (pend.length) {
     checks.push({
       level: 'err',
@@ -2542,8 +2542,8 @@ async function askDraftThrow(p) {
 
 async function askPendingApprovals(p) {
   const checks = [];
-  const a = await readOnlyQuery(p, "SELECT COUNT(*) AS c FROM DCSHCA WHERE HCA905 = 0");
-  const b = await readOnlyQuery(p, "SELECT COUNT(*) AS c FROM DCSHDA WHERE HDA905 = 0");
+  const a = await readOnlyQuery(p, "SELECT COUNT(*) AS c FROM DCSHCA WHERE ISNULL(HCA904,'') = ''");
+  const b = await readOnlyQuery(p, "SELECT COUNT(*) AS c FROM DCSHDA WHERE ISNULL(HDA904,'') = ''");
   const ca = a.length ? Number(a[0].c) : 0;
   const cb = b.length ? Number(b[0].c) : 0;
   checks.push({
@@ -2551,7 +2551,7 @@ async function askPendingApprovals(p) {
     title: ca ? '采购底稿有 ' + ca + ' 张未审核' : '采购底稿都审核过了',
     detail: ca ? '底稿审核后才会出现在采购单的抛转列表里。' : '没有查到未审核的采购底稿。',
     rows: ca
-      ? (await readOnlyQuery(p, "SELECT TOP 5 HCA001 AS no FROM DCSHCA WHERE HCA905 = 0 ORDER BY HCA003 DESC")).map(function (x) { return x.no; })
+      ? (await readOnlyQuery(p, "SELECT TOP 5 HCA001 AS no FROM DCSHCA WHERE ISNULL(HCA904,'') = '' ORDER BY HCA003 DESC")).map(function (x) { return x.no; })
       : []
   });
   checks.push({
@@ -2559,7 +2559,7 @@ async function askPendingApprovals(p) {
     title: cb ? '进货单有 ' + cb + ' 张未审核' : '进货单都审核过了',
     detail: cb ? '这些单在仓库/财务那边还是待审状态。' : '没有查到未审核的进货单。',
     rows: cb
-      ? (await readOnlyQuery(p, "SELECT TOP 5 HDA001 AS no FROM DCSHDA WHERE HDA905 = 0 ORDER BY HDA003 DESC")).map(function (x) { return x.no; })
+      ? (await readOnlyQuery(p, "SELECT TOP 5 HDA001 AS no FROM DCSHDA WHERE ISNULL(HDA904,'') = '' ORDER BY HDA003 DESC")).map(function (x) { return x.no; })
       : []
   });
   const bad = checks.filter(function (c) { return c.level !== 'ok'; });
@@ -3705,6 +3705,131 @@ Start-Process -FilePath 'explorer.exe' -ArgumentList ${psQuote(dir)} -ErrorActio
   }
 }
 
+// ====== 单据状态指纹（只读）：判定一律走数据库，不靠 UI 猜 ======
+const ACT_TABLES = {
+  PURCC02: { base: 'DCSHC', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC03: { base: 'DCSHC', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC04: { base: 'DCSHC', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC05: { base: 'DCSHC', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURCC07: { base: 'DCSHC', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+  PURUQ01: { base: 'DCSHC', no: 'HCA001', aud: 'HCA904', det: 'DCSHCB', detNo: 'HCB001' },
+};
+
+async function handleDocState(req, res) {
+  const u = new URL(req.url || '/', 'http://127.0.0.1');
+  const code = String(u.searchParams.get('code') || '').toUpperCase();
+  const no = String(u.searchParams.get('no') || '').trim();
+  if (u.searchParams.get('probe') === 'latest') {
+    try {
+      const r = await pool.request().query(
+        "SELECT TOP 6 HCA001, HCA002, HCA901, CONVERT(varchar(19), HCA902, 120) AS created, HCA903, CONVERT(varchar(19), HCA904, 120) AS audited FROM DCSHCA ORDER BY HCA902 DESC",
+      );
+      return sendJSON(res, 200, { ok: true, rows: r.recordset });
+    } catch (e) { return sendJSON(res, 200, { ok: false, error: e.message }); }
+  }
+  if (u.searchParams.get('probe') === 'scan') {
+    const cands = ['DCSHAA', 'DCSHBA', 'DCSHCA', 'DCSHDA', 'DCSHEA', 'DCSHFA', 'DCSHGA', 'DCSHHA'];
+    const out = [];
+    for (const tb of cands) {
+      const c = tb.slice(3) + '904';
+      try {
+        const r = await pool.request().query(
+          "SELECT COUNT(*) AS n FROM " + tb + " WHERE ISNULL(" + c + ",'') = ''",
+        );
+        const a = await pool.request().query('SELECT COUNT(*) AS n FROM ' + tb);
+        out.push({ tbl: tb, col: c, unaudited: r.recordset[0].n, total: a.recordset[0].n });
+      } catch (e) { out.push({ tbl: tb, err: e.message.slice(0, 40) }); }
+    }
+    return sendJSON(res, 200, { ok: true, out });
+  }
+  if (u.searchParams.get('probe') === 'sample') {
+    const tbl = String(u.searchParams.get('t') || 'DCSHDA').replace(/'/g, "''");
+    try {
+      const r = await pool.request().query('SELECT TOP 1 * FROM ' + tbl + ' ORDER BY 1 DESC');
+      const row = (r.recordset || [])[0] || null;
+      if (!row) return sendJSON(res, 200, { ok: true, found: false });
+      const slim = {};
+      Object.keys(row).forEach((k) => { if (/^(HC|HD)[AB](90[0-9]|91[0-9])$/.test(k) || /^(HC|HD)[AB]00[1-3]$/.test(k)) slim[k] = row[k]; });
+      return sendJSON(res, 200, { ok: true, found: true, cols: slim });
+    } catch (e) { return sendJSON(res, 200, { ok: false, error: e.message }); }
+  }
+  if (u.searchParams.get('probe') === 'unaudited') {
+    try {
+      const r = await pool.request().query(
+        "SELECT TOP 8 HCA001, HCA002, HCA903, HCA904 FROM DCSHCA WHERE ISNULL(HCA904,'') = '' ORDER BY HCA001 DESC",
+      );
+      const n = await pool.request().query("SELECT COUNT(*) AS n FROM DCSHCA WHERE ISNULL(HCA904,'') = ''");
+      return sendJSON(res, 200, { ok: true, total: n.recordset[0].n, sample: r.recordset });
+    } catch (e) { return sendJSON(res, 200, { ok: false, error: e.message }); }
+  }
+  if (u.searchParams.get('probe') === 'row') {
+    const tbl = String(u.searchParams.get('t') || 'DCSHCA').replace(/'/g, "''");
+    const key = String(u.searchParams.get('k') || 'HCA001').replace(/'/g, "''");
+    const val = String(u.searchParams.get('v') || '');
+    try {
+      const r = await pool.request().input('v', sql.NVarChar, val)
+        .query('SELECT TOP 1 * FROM ' + tbl + ' WHERE ' + key + ' = @v');
+      const row = (r.recordset || [])[0] || null;
+      if (!row) return sendJSON(res, 200, { ok: true, found: false });
+      const slim = {};
+      Object.keys(row).forEach((k) => {
+        if (/^HC[AB](90[0-9]|91[0-9])$/.test(k) || /^HC[AB]00[12]$/.test(k)) slim[k] = row[k];
+      });
+      return sendJSON(res, 200, { ok: true, found: true, cols: slim });
+    } catch (e) { return sendJSON(res, 200, { ok: false, error: e.message }); }
+  }
+  if (u.searchParams.get('probe') === 'cols') {
+    const tbl = String(u.searchParams.get('t') || 'DCSHCB');
+    try {
+      const r = await pool.request().query(
+        "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '" + tbl.replace(/'/g, "''") + "' ORDER BY ORDINAL_POSITION",
+      );
+      return sendJSON(res, 200, { ok: true, tbl, cols: (r.recordset || []).map((x) => x.COLUMN_NAME) });
+    } catch (e) { return sendJSON(res, 200, { ok: false, error: e.message }); }
+  }
+  if (u.searchParams.get('probe') === 'tables') {
+    try {
+      const r = await pool.request().query(
+        "SELECT TABLE_NAME, COUNT(*) AS cols FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME LIKE 'DCSH%' GROUP BY TABLE_NAME ORDER BY TABLE_NAME",
+      );
+      return sendJSON(res, 200, { ok: true, tables: r.recordset });
+    } catch (e) { return sendJSON(res, 200, { ok: false, error: e.message }); }
+  }
+  const m = ACT_TABLES[code];
+  if (!m) return sendJSON(res, 200, { ok: false, error: '这个单据还没配置状态读取：' + code });
+  if (!no) return sendJSON(res, 200, { ok: false, error: '缺少单号' });
+  try {
+    const r = await pool.request()
+      .input('no', sql.NVarChar, no)
+      .query('SELECT TOP 1 ' + m.no + ' AS no, ' + m.aud + ' AS aud FROM ' + m.base + 'A WHERE ' + m.no + ' = @no');
+    const row = r.recordset && r.recordset[0];
+    if (!row) return sendJSON(res, 200, { ok: true, exists: false, code, no });
+    let lines = -1;
+    try {
+      const d = await pool.request()
+        .input('no', sql.NVarChar, no)
+        .query('SELECT COUNT(*) AS n FROM ' + m.det + ' WHERE ' + m.detNo + ' = @no');
+      lines = (d.recordset && d.recordset[0] && d.recordset[0].n) || 0;
+    } catch (e2) {
+      lines = -1;
+    }
+    return sendJSON(res, 200, {
+      ok: true, exists: true, code, no, tbl: m.base + 'A',
+      audit: row.aud == null ? '' : String(row.aud),
+      audited: !!(row.aud && String(row.aud).trim()),
+      lines,
+    });
+  } catch (e) {
+    let cands = [];
+    try {
+      const r2 = await pool.request()
+        .query("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE COLUMN_NAME = 'HCA001'");
+      cands = (r2.recordset || []).map((x) => x.TABLE_NAME);
+    } catch (_) {}
+    return sendJSON(res, 200, { ok: false, error: '读状态失败：' + e.message, tables: cands });
+  }
+}
+
 const router = {
   '/api/install/status': handleInstallStatus,
   '/api/install/mount': handleInstallMount,
@@ -3726,6 +3851,7 @@ const router = {
   '/api/cleaning/reveal': handleCleaningReveal,
   '/api/open-form': handleOpenForm,
   '/api/ask': handleAsk,
+  '/api/docstate': handleDocState,
   '/api/kb/questions': handleKbQuestions,
   '/api/run': handleRun,
   '/api/clear-column': handleClearColumn,

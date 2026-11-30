@@ -800,6 +800,26 @@ module.exports = function createUi({ runPS, baseDir }) {
     };
   }
 
+  // 用易助自己的「查询」把某张单据拉出来：填单号 → 确定 → 单据载入（只读）
+  async function queryDoc(name, key) {
+    if (!name || !key) return { ok: false, error: '缺少单据名或单号' };
+    const psFile = path.join(__dirname, 'ps', 'query.ps1');
+    const q = (s) => String(s || '').replace(/'/g, "''");
+    const script = [
+      "$env:NB_UI_LABEL = '" + q(name) + "'",
+      "$env:NB_UI_VALUE = '" + q(key) + "'",
+      "$env:NB_UI_CONFIRM = '1'",
+      "$env:NB_UI_QUERY_SHOT = '" + q(shotFile) + "'",
+      "& '" + q(psFile) + "'",
+    ].join('\n');
+    const r = await runPS(script, 120000);
+    const line = (r.stdout || '').split(/\r?\n/).filter(Boolean).pop() || '';
+    let info = {};
+    try { info = JSON.parse(line); } catch (e) { return { ok: false, error: '查询脚本没有返回结果', raw: line.slice(0, 400) }; }
+    if (!info.ok) return info;
+    return { ...info, url: '/api/ui/shot.png?t=' + Date.now() };
+  }
+
   async function handle(req, res, u, helpers) {
     const { sendJSON } = helpers;
     try {
@@ -820,6 +840,10 @@ module.exports = function createUi({ runPS, baseDir }) {
         const buf = fs.readFileSync(locateFile);
         res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
         return res.end(buf);
+      }
+      if (u.pathname.endsWith('/query')) {
+        const out = await queryDoc(u.searchParams.get('name') || '', u.searchParams.get('key') || '');
+        return sendJSON(res, 200, out);
       }
       if (u.pathname.endsWith('/locate')) {
         const out = await locate(u.searchParams.get('code') || '', u.searchParams.get('name') || '', '');
