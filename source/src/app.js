@@ -2388,6 +2388,35 @@ function kbDocOf(d) {
   return null;
 }
 
+// 题库问句去掉「以下关于…描述正确的是？」这类考试腔，只留主体
+function stripExamStem(text) {
+  var t = String(text || '').trim();
+  if (!t) return t;
+  var before = t;
+  t = t.replace(/^[【\[（(]?\s*(?:以下|下列|下面|上述)\s*(?:关于|有关|针对)?\s*/, '');
+  t = t.replace(/^[【\[（(]?\s*(?:关于|有关|针对|对于)\s*/, '');
+  t = t.replace(/\s*(?:以下|下列|下面)\s*(?=[^，,]{0,24}?(?:描述|说法|表述|叙述))/, '');
+  t = t.replace(/^(?:哪项|哪个|哪些|哪几项)\s*/, '');
+  t = t.replace(/\s*[，,]?\s*(?:的)?\s*(?:描述|说法|表述|叙述|说明|理解|叙述)\s*(?:中|里)?\s*(?:哪些|哪个|哪几项|何者)?\s*(?:是|为)?\s*(?:正确|不正确|错误|不对|有误)\s*(?:的)?\s*(?:是|有)?\s*[？?。.！!]*\s*$/, '');
+  t = t.replace(/\s*[，,]?\s*(?:中|里)?\s*(?:哪些|哪个|哪几项)\s*(?:是|为)\s*(?:正确|不正确|错误)\s*(?:的)?\s*[？?。.！!]*\s*$/, '');
+  t = t.replace(/[？?。.！!\s]+$/, '');
+  t = t.trim();
+  return t.length >= 2 ? t : before;
+}
+
+function mapKbDisplay(hits) {
+  return (hits || []).map(function (h) {
+    var out = Object.assign({}, h);
+    var src = h.q || h.question || h.title || '';
+    var clean = stripExamStem(src);
+    out.qRaw = src;
+    out.q = clean;
+    out.question = clean;
+    if (out.title) out.title = clean;
+    return out;
+  });
+}
+
 function askKb(q, limit, vec) {
   const kb = loadKb();
   if (!kb.docs.length) return [];
@@ -3628,7 +3657,7 @@ async function handleAsk(req, res) {
       question: q,
       title: kbHits.length > 1 ? '知识库里查到 ' + kbHits.length + ' 条' : '知识库里查到了',
       summary: '',
-      entries: kbHits,
+      entries: mapKbDisplay(kbHits),
       suggestions: [],
       checks: [],
       next: [],
@@ -3681,7 +3710,7 @@ async function handleAsk(req, res) {
           question: q,
           title: '实时检查暂时没查出原因，知识库里有这些说法',
           summary: '',
-          entries: kbHits,
+          entries: mapKbDisplay(kbHits),
           suggestions: [],
           checks: [],
           next: [],
