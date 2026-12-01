@@ -1,17 +1,14 @@
-# 渚濊禆
-node_modules/
+# 娓氭繆绂?node_modules/
 source/node_modules/
 tools/eb/node_modules/
 
-# 鏋勫缓浜х墿
-dist-electron/
+# 閺嬪嫬缂撴禍褏澧?dist-electron/
 releases/
 dist/
 
-# 鍩虹嚎 exe / 鏃х増鏈綊妗?baseline/
+# 閸╄櫣鍤?exe / 閺冄呭閺堫剙缍婂?baseline/
 
-# 杩愯鐘舵€佷笌鏃ュ織
-*.log
+# 鏉╂劘顢戦悩鑸碘偓浣风瑢閺冦儱绻?*.log
 port.txt
 first_open.flag
 momo_backup_picked.flag
@@ -21,25 +18,26 @@ invoice_source_map.json
 *.tmp
 *~
 
-# 鏈湴蹇収
+# 閺堫剙婀磋箛顐ゅ弾
 snapshots/
 
-# 鏈満娴嬭瘯/宸ュ叿浜х墿
-tools/node/
+# 閺堫剚婧€濞村鐦?瀹搞儱鍙挎禍褏澧?tools/node/
 tools/electron31/
 pilot/
 logs/
 source/cleaning/
 tools/*.csv
-# 鍞悗闂鍗曞師濮嬪鍑猴紙鏁版嵁婧愶紝涓嶈繘搴擄級
-鍞悗闂鍗?.xls
+# 閸烆喖鎮楅梻顕€顣介崡鏇炲斧婵顕遍崙鐚寸礄閺佺増宓佸┃鎰剁礉娑撳秷绻樻惔鎿勭礆
+閸烆喖鎮楅梻顕€顣介崡?.xls
 __pycache__/
 *.pyc
-# 璇箟妫€绱㈣瘯楠岀洰褰曪紙鍚ā鍨嬩笌 node_modules锛屼笉鍏ュ簱锛?
+# 鐠囶厺绠熷Λ鈧槐銏ｇ槸妤犲瞼娲拌ぐ鏇礄閸氼偅膩閸ㄥ绗?node_modules閿涘奔绗夐崗銉ョ氨閿?
 pilot-embed/
-# 鐭ヨ瘑搴撴竻娲楀浠斤紙涓嶅叆搴擄級
+# 閻儴鐦戞惔鎾寸濞叉顦禒鏂ょ礄娑撳秴鍙嗘惔鎿勭礆
 source/kb/*.bak
 source/kb/*.bak[0-9]
 source/kb/*.bak.*
-# 知识库清洗备份（任何层级，不入库）
-source/kb/**/*.bak*
+# 鐭ヨ瘑搴撴竻娲楀浠斤紙浠讳綍灞傜骇锛屼笉鍏ュ簱锛?source/kb/**/*.bak*
+# 客户数据/工单导出（不入库）
+*.xls
+售后问题单*.xls
