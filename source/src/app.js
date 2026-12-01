@@ -2399,9 +2399,29 @@ function stripExamStem(text) {
   t = t.replace(/^(?:哪项|哪个|哪些|哪几项)\s*/, '');
   t = t.replace(/\s*[，,]?\s*(?:的)?\s*(?:描述|说法|表述|叙述|说明|理解|叙述)\s*(?:中|里)?\s*(?:哪些|哪个|哪几项|何者)?\s*(?:是|为)?\s*(?:正确|不正确|错误|不对|有误)\s*(?:的)?\s*(?:是|有)?\s*[？?。.！!]*\s*$/, '');
   t = t.replace(/\s*[，,]?\s*(?:中|里)?\s*(?:哪些|哪个|哪几项)\s*(?:是|为)\s*(?:正确|不正确|错误)\s*(?:的)?\s*[？?。.！!]*\s*$/, '');
+  t = t.replace(/\s*[，,][^，,]{0,16}?的\s*是\s*[？?。.！!]*\s*$/, '');
+  t = t.replace(/\s*(?:哪种|哪些|哪个|哪项|何者)?\s*(?:说法|描述|表述|叙述|做法)\s*(?:是|为)?\s*(?:正确|不正确|错误|不对|有误)\s*(?:的)?\s*(?:是|有)?\s*[？?。.！!]*\s*$/, '');
+  t = t.replace(/[，,]?\s*(?:以下|下列|下面)?\s*(?:哪种|哪些|哪个|哪项|哪一种|哪一些|何者)?\s*(?:说法|描述|表述|叙述|做法|行为)?\s*(?:是|为)?\s*(?:正确|不正确|错误|不对|有误).*$/, '');
+  t = t.replace(/\s*(?:可以|能|需要)?(?:修改|删除|设置|使用|保存|核算)?\s*的\s*是\s*[？?。.！!]*\s*$/, '');
+  t = t.replace(/\s*(?:是|为)\s*[？?。.！!]*\s*$/, '');
   t = t.replace(/[？?。.！!\s]+$/, '');
   t = t.trim();
   return t.length >= 2 ? t : before;
+}
+
+function affirmQuestion(q, ans) {
+  var base = String(q || '').trim();
+  var a = String(ans || '').trim();
+  if (!base || !a || a.length > 20) return '';
+  if (/^[\d一二三四五六七八九]+[、.．]/.test(a)) return '';
+  if (/[；;]/.test(a)) return '';
+  var t = base;
+  t = t.replace(/以下(?:何种|哪些|哪个|哪几个)?(?:项目|单据|内容|条件|方式|情形|类型)?/, a);
+  t = t.replace(/(?:以下|下列)(?:哪项|哪个|哪些|哪种|哪几种)?/, a);
+  t = t.replace(/(?:哪种|哪些|哪个|哪项|什么|何者)(?:说法|项目|单据|方式)?/, a);
+  t = t.replace(/[？?。.！!\s]+$/, '');
+  if (t === base) return '';
+  return t + '。';
 }
 
 function mapKbDisplay(hits) {
@@ -2409,6 +2429,9 @@ function mapKbDisplay(hits) {
     var out = Object.assign({}, h);
     var src = h.q || h.question || h.title || '';
     var clean = stripExamStem(src);
+    var ansList = Array.isArray(h.answer) ? h.answer : (Array.isArray(h.a) ? h.a : []);
+    var aff = (ansList.length === 1) ? affirmQuestion(clean, ansList[0]) : '';
+    if (aff) clean = aff;
     out.qRaw = src;
     out.q = clean;
     out.question = clean;
