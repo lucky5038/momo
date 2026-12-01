@@ -516,7 +516,11 @@ function reset() {
 
         <div v-if="res.next.length" class="card">
           <h4>下一步</h4>
-          <p v-for="(n, i) in res.next" :key="i" class="step">{{ i + 1 }}. {{ n }}</p>
+          <div class="nextlist">
+            <div v-for="(n, i) in res.next" :key="i" class="nextbox">
+              <span class="nnum">{{ i + 1 }}</span><span class="ntext">{{ n }}</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -864,6 +868,24 @@ function reset() {
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+.nextlist { display: flex; flex-direction: column; gap: 8px; }
+.nextbox {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 12px;
+  background: var(--paper-2, #faf7f0);
+  border: 1px solid var(--line-soft, #e8e0cf);
+  border-left: 3px solid var(--seal, #a8322d);
+  border-radius: 8px;
+  font-size: var(--fs-sm, 13.5px);
+  line-height: 1.75;
+}
+.nextbox .nnum {
+  flex: none; width: 18px; height: 18px; margin-top: 1px;
+  border-radius: 50%; background: var(--seal, #a8322d); color: #fff;
+  font-size: 11px; line-height: 18px; text-align: center; font-weight: 600;
+}
+.nextbox .ntext { flex: 1; color: var(--ink, #1c1b19); }
+
 .strong.multiline { white-space: pre-wrap; line-height: 1.85; }
 .strong.multiline b { color: var(--seal); font-weight: 600; }
 
