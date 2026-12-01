@@ -400,7 +400,7 @@ function reset() {
           </div>
         </div>
 
-        <div v-if="res.checks.length" class="card">
+        <div v-if="res.checks.length" class="card chklist">
           <h4>原因 · 按优先级</h4>
           <div v-for="(c, i) in res.checks" :key="i" class="item" :class="'lv-' + c.level">
             <span class="no">{{ i + 1 }}</span>
@@ -884,6 +884,17 @@ function reset() {
 }
 .nextbox.sumbox .ntext { font-weight: 500; }
 .summ { margin-top: 2px; }
+
+.kbrow, .chk {
+  background: #fff !important;
+  border: 1px solid var(--line-soft, #e8e0cf) !important;
+  border-left: 3px solid var(--seal, #a8322d) !important;
+  border-radius: 8px !important;
+  margin-bottom: 8px;
+}
+.kbrow:last-child, .chk:last-child { margin-bottom: 0; }
+.kblist, .chklist { background: transparent !important; border: none !important; box-shadow: none !important; }
+.chk { padding: 10px 12px; }
 
 .nextlist { display: flex; flex-direction: column; gap: 8px; }
 .nextbox {
