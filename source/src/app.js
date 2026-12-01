@@ -3112,6 +3112,43 @@ function askRoot(q) {
   return bestRoot;
 }
 
+// 客户画像里学到的「你们家的规矩」→ 挂到诊断卡上（用户 m14881 要的「答案里就能带」）
+var QUIRK_HINT = {
+  'allow-edit-price': '改完记得在备注写原因',
+  'unit-convert': '新增商品先维护单位换算，别等领料报错',
+  'tax-default': '税率/币种取商品信息或供应商，单据上改不了',
+  'fixed-field': '字段被设成固定了，要改先取消固定'
+};
+var QUIRK_WHEN = {
+  'allow-edit-price': /单价|价格|改价|底稿|采购单|进货单/,
+  'unit-convert': /单位|换算|领料|进货|工单/,
+  'tax-default': /税|凭证|发票|核价|币种/,
+  'fixed-field': /字段|只读|固定|不可改/
+};
+var QUIRK_ID = {
+  'allow-edit-price': /draft|price|po-|pur/i,
+  'unit-convert': /unit|convert|pick|mrp|po-|inv/i,
+  'tax-default': /tax|vou|invoice|price/i,
+  'fixed-field': /field|fixed|readonly/i
+};
+function quirksFor(root, prof) {
+  if (!prof || !Array.isArray(prof.quirks)) return [];
+  var id = String((root && root.id) || '');
+  var text = [id, root && root.name, root && root.why, (root && (root.how || []).join(' '))].filter(Boolean).join(' ');
+  return prof.quirks.filter(function (q) {
+    var when = QUIRK_WHEN[q.key];
+    var byId = QUIRK_ID[q.key];
+    return (when && when.test(text)) || (byId && byId.test(id));
+  }).slice(0, 2).map(function (q) {
+    return {
+      key: q.key,
+      text: String(q.text || ''),
+      hint: QUIRK_HINT[q.key] || '',
+      evidence: (q.evidence && q.evidence.source) || ''
+    };
+  });
+}
+
 function rootCard(r) {
   r = Object.assign({ where: [], steps: [], checks: [], notes: [], next: [] }, r);
   ['how', 'steps', 'caveats', 'where', 'notes', 'next', 'checks', 'docs'].forEach(function (k) {
@@ -3132,6 +3169,12 @@ function rootCard(r) {
     module: r.module,
     checkLabel: (r.check && r.check.label) || '',
     checkIntent: (r.check && r.check.intent) || '',
+    quirks: (function () { try { return quirksFor(r, loadProfile()); } catch (e) { return []; } })(),
+    quirkLines: (function () {
+      try {
+        return quirksFor(r, loadProfile()).map(function (q) { return '你们家' + q.text + (q.hint ? ' —— ' + q.hint : ''); });
+      } catch (e) { return []; }
+    })(),
     steps: r.how || [],
     weCan: we,
     caveats: r.caveats || [],
@@ -3141,7 +3184,13 @@ function rootCard(r) {
     suggestions: [],
     abilities: [],
     notes: [],
-    next: (r.caveats || []).slice()
+    next: (function () {
+      var base = (r.caveats || []).slice();
+      try {
+        quirksFor(r, loadProfile()).forEach(function (q) { base.push('你们家' + q.text + (q.hint ? ' —— ' + q.hint : '')); });
+      } catch (e) {}
+      return base;
+    })()
   };
 }
 
@@ -3539,6 +3588,11 @@ async function handleAsk(req, res) {
   card.next = (card.next || []).map(function (x) { return (x && typeof x === 'object') ? (x.label || x.text || '') : String(x); })
     .filter(function (x) { return x && x.indexOf('未审核底稿 / 单价为 0') < 0; });
   card.caveats = (card.caveats || []).map(function (x) { return (x && typeof x === 'object') ? (x.label || x.text || '') : String(x); }).filter(Boolean);
+  try {
+    var _qprof = loadProfile();
+    var _qs = quirksFor(rootHit || {}, _qprof);
+    if (_qs.length) card.quirks = _qs;
+  } catch (eQ3) {}
   if (rootHit && /^draft/.test(String(rootHit.id || ''))) {
     try { const rows = await checkDraftRows(); if (rows.length) card.checks = rows; } catch (e2) {}
     try {
@@ -3592,6 +3646,7 @@ async function handleAsk(req, res) {
       }
       card.next = [card.weCan].concat(card.caveats || []).filter(Boolean)
     .filter(function (x) { return String(x).indexOf('未审核底稿 / 单价为 0') < 0; });
+  try { (card.quirks || []).forEach(function (q) { card.next.push('你们家' + q.text + (q.hint ? ' —— ' + q.hint : '')); }); } catch (eQn) {}
 
     try {
       const chOfRoot = chainOfRoot(rootHit.id);
