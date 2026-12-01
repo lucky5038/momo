@@ -352,7 +352,7 @@ function reset() {
 
         <div v-if="res.kind !== 'kb' && res.kind !== 'clarify'" class="card">
           <h3>{{ res.title }}</h3>
-          <p class="strong">{{ res.summary }}</p>
+          <p class="strong multiline">{{ res.summary }}</p>
         </div>
 
         <div v-if="res.kind === 'kb' && res.entries?.length" class="kblist">
@@ -864,6 +864,9 @@ function reset() {
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+.strong.multiline { white-space: pre-wrap; line-height: 1.85; }
+.strong.multiline b { color: var(--seal); font-weight: 600; }
+
 .again {
   border: 0;
   background: transparent;

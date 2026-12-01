@@ -3165,7 +3165,7 @@ function rootCard(r) {
     kind: 'root',
     rootId: r.id,
     title: r.name,
-    summary: why + (we ? '\n\n我们能帮到哪：' + we : ''),
+    summary: why + (we ? '\n\n' + (/^我们/.test(we) ? '' : '我们能帮到哪：\n') + we : ''),
     module: r.module,
     checkLabel: (r.check && r.check.label) || '',
     checkIntent: (r.check && r.check.intent) || '',
