@@ -1,17 +1,16 @@
-﻿# 依赖
+# 渚濊禆
 node_modules/
 source/node_modules/
 tools/eb/node_modules/
 
-# 构建产物
+# 鏋勫缓浜х墿
 dist-electron/
 releases/
 dist/
 
-# 基线 exe / 旧版本归档
-baseline/
+# 鍩虹嚎 exe / 鏃х増鏈綊妗?baseline/
 
-# 运行状态与日志
+# 杩愯鐘舵€佷笌鏃ュ織
 *.log
 port.txt
 first_open.flag
@@ -22,19 +21,25 @@ invoice_source_map.json
 *.tmp
 *~
 
-# 本地快照
+# 鏈湴蹇収
 snapshots/
 
-# 本机测试/工具产物
+# 鏈満娴嬭瘯/宸ュ叿浜х墿
 tools/node/
 tools/electron31/
 pilot/
 logs/
 source/cleaning/
 tools/*.csv
-# 售后问题单原始导出（数据源，不进库）
-售后问题单*.xls
+# 鍞悗闂鍗曞師濮嬪鍑猴紙鏁版嵁婧愶紝涓嶈繘搴擄級
+鍞悗闂鍗?.xls
 __pycache__/
 *.pyc
-# 语义检索试验目录（含模型与 node_modules，不入库）
+# 璇箟妫€绱㈣瘯楠岀洰褰曪紙鍚ā鍨嬩笌 node_modules锛屼笉鍏ュ簱锛?
 pilot-embed/
+# 鐭ヨ瘑搴撴竻娲楀浠斤紙涓嶅叆搴擄級
+source/kb/*.bak
+source/kb/*.bak[0-9]
+source/kb/*.bak.*
+# 知识库清洗备份（任何层级，不入库）
+source/kb/**/*.bak*
