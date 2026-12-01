@@ -352,7 +352,15 @@ function reset() {
 
         <div v-if="res.kind !== 'kb' && res.kind !== 'clarify'" class="card">
           <h3>{{ res.title }}</h3>
-          <p class="strong multiline">{{ res.summary }}</p>
+          <div class="nextlist summ">
+            <div
+              v-for="(p, pi) in String(res.summary || '').split(/\n{2,}/).filter(Boolean)"
+              :key="pi"
+              class="nextbox sumbox"
+            >
+              <span class="ntext">{{ p }}</span>
+            </div>
+          </div>
         </div>
 
         <div v-if="res.kind === 'kb' && res.entries?.length" class="kblist">
@@ -868,6 +876,15 @@ function reset() {
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+.nextbox.sumbox {
+  background: #fff;
+  border-left-color: var(--seal, #a8322d);
+  font-size: var(--fs, 14px);
+  font-weight: 500;
+}
+.nextbox.sumbox .ntext { font-weight: 500; }
+.summ { margin-top: 2px; }
+
 .nextlist { display: flex; flex-direction: column; gap: 8px; }
 .nextbox {
   display: flex; gap: 10px; align-items: flex-start;

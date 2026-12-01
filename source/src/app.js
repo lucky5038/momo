@@ -3644,7 +3644,7 @@ async function handleAsk(req, res) {
           } catch (eLive) { card.checkSummary = '实时检查这次没跑通，先按下面步骤自查'; }
         }
       }
-      card.next = [card.weCan].concat(card.caveats || []).filter(Boolean)
+      card.next = (card.caveats || []).slice().filter(Boolean)
     .filter(function (x) { return String(x).indexOf('未审核底稿 / 单价为 0') < 0; });
   try { (card.quirks || []).forEach(function (q) { card.next.push('你们家' + q.text + (q.hint ? ' —— ' + q.hint : '')); }); } catch (eQn) {}
 
