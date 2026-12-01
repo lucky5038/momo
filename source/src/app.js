@@ -2424,6 +2424,18 @@ function affirmQuestion(q, ans) {
   return t + '。';
 }
 
+// 通用：把「XX，以下哪种说法正确 / 是否可以…」这类考试句，压成主体（XX）
+function subjectOf(text) {
+  var raw = String(text || '').trim();
+  var t = stripExamStem(raw);
+  var head = t.split(/[，,。；;]/)[0].trim();
+  head = head.replace(/(?:中|里)?\s*(?:以下|下列|下面)?\s*(?:哪种|哪些|哪个|哪项|哪几种|何者|是否可以|能否|是否|如何|怎么|怎样|什么).*$/, '');
+  head = head.replace(/[？?。.！!\s]+$/, '').trim();
+  if (head && head.length >= 2) return head;
+  return t;
+}
+var ASKISH = /(?:哪种|哪些|哪个|哪项|哪几种|何者|是否可以|能否|是否|如何|怎么|怎样|什么|吗)\s*[？?]?\s*$/;
+
 function mapKbDisplay(hits) {
   return (hits || []).map(function (h) {
     var out = Object.assign({}, h);
@@ -2432,6 +2444,7 @@ function mapKbDisplay(hits) {
     var ansList = Array.isArray(h.answer) ? h.answer : (Array.isArray(h.a) ? h.a : []);
     var aff = (ansList.length === 1) ? affirmQuestion(clean, ansList[0]) : '';
     if (aff) clean = aff;
+    else if (ASKISH.test(clean) || /哪种|哪些|哪项|是否|如何|怎么/.test(clean)) clean = subjectOf(src);
     out.qRaw = src;
     out.q = clean;
     out.question = clean;
